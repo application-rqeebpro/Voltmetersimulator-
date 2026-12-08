@@ -27,6 +27,9 @@ import { YEMENI_UNIVERSITIES } from '../data/curriculumData';
 import { useAppTheme } from '../services/themeStorage';
 import { PlatformFooter } from './PlatformFooter';
 import { PreLoginServicesShowcase } from './PreLoginServicesShowcase';
+import { MechatronicsAcademicMap } from './MechatronicsAcademicMap';
+import { AILabAdvisorModal } from './AILabAdvisorModal';
+import { validateActivationCode } from '../data/activationCodes';
 
 interface LandingLoginPageProps {
   onSuccessLogin: (user: StudentUser) => void;
@@ -53,39 +56,42 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
 
   // Sign In Form State
   const [loginPhone, setLoginPhone] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
   const [isSubmittingLogin, setIsSubmittingLogin] = useState(false);
   const [loginFeedback, setLoginFeedback] = useState<{ success: boolean; msg: string } | null>(null);
 
   // Activate / Register Form State
   const [actName, setActName] = useState('');
   const [actPhone, setActPhone] = useState('');
-  const [actPassword, setActPassword] = useState('');
-  const [actCode, setActCode] = useState('');
   const [actUniv, setActUniv] = useState('جامعة صنعاء');
   const [actLevel, setActLevel] = useState<AcademicYear>(1);
+  const [actPackage, setActPackage] = useState<'term1' | 'term2' | 'annual'>('annual');
+  const [actCode, setActCode] = useState('');
+  const [showActivationInput, setShowActivationInput] = useState(false);
   const [isSubmittingAct, setIsSubmittingAct] = useState(false);
   const [actFeedback, setActFeedback] = useState<{ success: boolean; msg: string } | null>(null);
+
+  const [isLandingAIModalOpen, setIsLandingAIModalOpen] = useState(false);
+  const [landingAIInitialPrompt, setLandingAIInitialPrompt] = useState('');
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginFeedback(null);
 
-    if (!loginPhone.trim() || !loginPassword.trim()) {
-      setLoginFeedback({ success: false, msg: 'يرجى كتابة رقم الهاتف وكلمة السر' });
+    if (!loginPhone.trim()) {
+      setLoginFeedback({ success: false, msg: 'يرجى كتابة رقم الهاتف' });
       return;
     }
 
     setIsSubmittingLogin(true);
     try {
-      const res = await authStorage.loginUserAsync(loginPhone, loginPassword);
+      const res = await authStorage.loginUserAsync(loginPhone, '123456');
       if (res.success && res.user) {
-        setLoginFeedback({ success: true, msg: res.message || 'تم تسجيل الدخول بنجاح!' });
+        setLoginFeedback({ success: true, msg: 'تم تسجيل الدخول بنجاح!' });
         setTimeout(() => {
           onSuccessLogin(res.user!);
-        }, 500);
+        }, 400);
       } else {
-        setLoginFeedback({ success: false, msg: res.message || 'بيانات الدخول غير صحيحة' });
+        setLoginFeedback({ success: false, msg: res.message || 'رقم الهاتف غير مسجل' });
       }
     } catch {
       setLoginFeedback({ success: false, msg: 'حدث خطأ في الاتصال بالنظام' });
@@ -98,53 +104,79 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
     e.preventDefault();
     setActFeedback(null);
 
-    if (!actName.trim() || !actPhone.trim() || !actPassword.trim()) {
-      setActFeedback({ success: false, msg: 'يرجى ملء الاسم ورقم الهاتف وكلمة السر' });
+    if (!actName.trim() || !actPhone.trim()) {
+      setActFeedback({ success: false, msg: 'يرجى ملء الاسم ورقم الهاتف' });
       return;
     }
 
-    setIsSubmittingAct(true);
-    try {
-      // If activation code is entered -> activate immediately and enter labs
-      if (actCode.trim()) {
+    const pkgNames = {
+      term1: 'باقة ترم أول (5000 ريال يمني)',
+      term2: 'باقة ترم ثاني (5000 ريال يمني)',
+      annual: 'باقة سنوية شاملة (8000 ريال يمني)'
+    };
+
+    if (!showActivationInput) {
+      setIsSubmittingAct(true);
+      try {
+        await authStorage.registerUserAsync({
+          name: actName,
+          phone: actPhone,
+          password: '123456',
+          university: actUniv,
+          academicYear: actLevel,
+          isAcademySubscriber: true,
+        });
+
+        const text = `مرحباً، أرغب بالاشتراك في منصة المختبرات الذكية للميكاترونكس.\nالاسم: ${actName}\nرقم الهاتف: ${actPhone}\nالجامعة: ${actUniv} - المستوى ${actLevel}\nالباقة: ${pkgNames[actPackage]}\nأرجو تزويدي بكود التفعيل.`;
+        window.open(`https://wa.me/967785500075?text=${encodeURIComponent(text)}`, '_blank');
+
+        setShowActivationInput(true);
+        setActFeedback({
+          success: true,
+          msg: 'تم إرسال طلب الاشتراك إلى الرقم 785500075 عبر واتساب بنجاح! يرجى إدخال كود التفعيل المستلم أدناه والدخول.'
+        });
+      } catch (err: any) {
+        setActFeedback({ success: false, msg: err.message || 'حدث خطأ أثناء إنشاء الحساب' });
+      } finally {
+        setIsSubmittingAct(false);
+      }
+    } else {
+      if (!actCode.trim()) {
+        setActFeedback({ success: false, msg: 'يرجى إدخال كود التفعيل المرسل عبر واتساب 785500075' });
+        return;
+      }
+
+      setIsSubmittingAct(true);
+      try {
+        const valRes = validateActivationCode(actCode);
+        if (!valRes.valid) {
+          setActFeedback({ success: false, msg: valRes.message });
+          setIsSubmittingAct(false);
+          return;
+        }
+
         const res = await authStorage.activateAndRegisterStudentAsync({
           name: actName,
           phone: actPhone,
-          password: actPassword,
+          password: '123456',
           activationCode: actCode,
           university: actUniv,
           academicYear: actLevel,
         });
 
         if (res.success && res.user) {
-          setActFeedback({ success: true, msg: res.message });
+          setActFeedback({ success: true, msg: 'تم تفعيل الحساب بنجاح! جاري الدخول إلى المختبر...' });
           setTimeout(() => {
             onSuccessLogin(res.user!);
-          }, 600);
+          }, 500);
         } else {
-          setActFeedback({ success: false, msg: res.message });
+          setActFeedback({ success: false, msg: res.message || 'كود التفعيل غير صالح' });
         }
-      } else {
-        // Create student account (pending activation) in Supabase / DB without opening protected labs until activated
-        const regRes = await authStorage.registerUserAsync({
-          name: actName,
-          phone: actPhone,
-          password: actPassword,
-          university: actUniv,
-          academicYear: actLevel,
-          isAcademySubscriber: false,
-        });
-        setActFeedback({
-          success: regRes.success,
-          msg: regRes.success
-            ? 'تم إنشاء حسابك وحفظه بنجاح! أدخل كود التفعيل أو تواصل عبر واتساب 785500075 للتفعيل، أو اضغط على "تجربة مجانية 24 ساعة".'
-            : regRes.message,
-        });
+      } catch (err: any) {
+        setActFeedback({ success: false, msg: err.message || 'حدث خطأ أثناء تفعيل الكود' });
+      } finally {
+        setIsSubmittingAct(false);
       }
-    } catch (err: any) {
-      setActFeedback({ success: false, msg: err.message || 'حدث خطأ أثناء إنشاء أو تفعيل الحساب' });
-    } finally {
-      setIsSubmittingAct(false);
     }
   };
 
@@ -208,17 +240,15 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
               <span className="hidden sm:inline">{isDark ? 'نهاري' : 'ليلي'}</span>
             </button>
 
-            {/* WhatsApp Direct Header Link */}
+            {/* WhatsApp Direct Header Icon Link */}
             <a
               href="https://wa.me/967785500075"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1 px-2 sm:px-3 py-1.5 bg-emerald-50 dark:bg-[#25D366]/15 hover:bg-emerald-100 dark:hover:bg-[#25D366]/25 border border-emerald-300 dark:border-[#25D366]/40 text-emerald-700 dark:text-[#25D366] rounded-xl text-[11px] sm:text-xs font-bold transition shadow-xs group whitespace-nowrap"
-              title="تواصل مباشر عبر الواتساب: 785500075"
+              className="p-2 bg-emerald-50 dark:bg-[#25D366]/15 hover:bg-emerald-100 dark:hover:bg-[#25D366]/25 border border-emerald-300 dark:border-[#25D366]/40 text-emerald-700 dark:text-[#25D366] rounded-xl transition shadow-xs group flex items-center justify-center"
+              title="تواصل مباشر عبر الواتساب"
             >
-              <WhatsAppIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#25D366] group-hover:scale-110 transition-transform shrink-0" />
-              <span className="hidden md:inline">واتساب:</span>
-              <span className="font-mono font-bold" dir="ltr">785500075</span>
+              <WhatsAppIcon className="w-4 h-4 text-[#25D366] group-hover:scale-110 transition-transform shrink-0" />
             </a>
 
             {/* Free Trial Button */}
@@ -228,20 +258,11 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
                 if (onStartTrial) onStartTrial();
                 else onGuestAccess();
               }}
-              className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 bg-gradient-to-r from-[#f59e0b] via-[#fbbf24] to-[#f59e0b] hover:from-[#d97706] hover:to-[#f59e0b] text-[#040915] rounded-xl text-[11px] sm:text-xs font-black shadow-md shadow-[#f59e0b]/25 transition active:scale-95 border border-[#fbbf24]/50 whitespace-nowrap"
+              className="flex items-center gap-1 sm:gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 bg-gradient-to-r from-[#f59e0b] via-[#fbbf24] to-[#f59e0b] hover:from-[#d97706] hover:to-[#f59e0b] text-[#040915] rounded-xl text-[11px] sm:text-xs font-black shadow-md shadow-[#f59e0b]/25 transition active:scale-95 border border-[#fbbf24]/50 whitespace-nowrap"
             >
               <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#040915] shrink-0" />
               <span className="sm:hidden">تجربة 24h 🚀</span>
               <span className="hidden sm:inline">🚀 تجربة مجانية (24 ساعة)</span>
-            </button>
-
-            {/* Guest Access Button (Desktop) */}
-            <button
-              onClick={onGuestAccess}
-              className="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 dark:bg-[#0a1329] hover:bg-blue-100 dark:hover:bg-[#0f1d3d] text-blue-700 dark:text-[#00d2ff] border border-blue-200 dark:border-[#00d2ff]/30 rounded-xl text-xs font-bold transition hover:border-blue-400 dark:hover:border-[#00d2ff] whitespace-nowrap"
-            >
-              <Eye className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff]" />
-              <span>استكشاف</span>
             </button>
           </div>
 
@@ -280,12 +301,12 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
                 منصة المحاكاة الأولى لمهندسي الميكاترونكس في اليمن
               </p>
               <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium leading-relaxed pt-1">
-                مختبر محاكاة هندسي شامل متكامل في جيبك لطلاب جامعات اليمن (صنعاء، عدن، تعز، ذمار، العلوم والتكنولوجيا، إب، حضرموت).
+                منصة محاكاة هندسية ذكية شاملة ومتقدمة لتحليل الدوائر الإلكترونية، أنظمة التحكم الآلي PID، الروبوتات الصناعية، والنيوماتيك بكل احترافية.
               </p>
             </div>
           </div>
 
-          {/* Auth Card (Rendered immediately on mobile so users don't have to scroll!) */}
+          {/* Auth Card (Rendered immediately on mobile) */}
           <AuthCard
             activeTab={activeTab}
             setActiveTab={setActiveTab}
@@ -294,8 +315,6 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
             onGuestAccess={onGuestAccess}
             loginPhone={loginPhone}
             setLoginPhone={setLoginPhone}
-            loginPassword={loginPassword}
-            setLoginPassword={setLoginPassword}
             handleLoginSubmit={handleLoginSubmit}
             isSubmittingLogin={isSubmittingLogin}
             loginFeedback={loginFeedback}
@@ -303,41 +322,19 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
             setActName={setActName}
             actPhone={actPhone}
             setActPhone={setActPhone}
-            actPassword={actPassword}
-            setActPassword={setActPassword}
-            actCode={actCode}
-            setActCode={setActCode}
             actUniv={actUniv}
             setActUniv={setActUniv}
             actLevel={actLevel}
             setActLevel={setActLevel}
+            actPackage={actPackage}
+            setActPackage={setActPackage}
+            actCode={actCode}
+            setActCode={setActCode}
+            showActivationInput={showActivationInput}
             handleActivateSubmit={handleActivateSubmit}
             isSubmittingAct={isSubmittingAct}
             actFeedback={actFeedback}
           />
-
-          {/* Mobile Mechatronics Laboratories Matrix */}
-          <div className="space-y-2 pt-2">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-                <Cpu className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />
-                <span>المختبرات والأنظمة الهندسية المعتمدة:</span>
-              </span>
-              <span className="text-[10px] text-[#d97706] dark:text-[#f59e0b] font-bold">سنة 1 إلى 5</span>
-            </div>
-            
-            <div className="grid grid-cols-2 gap-2">
-              <FeatureMiniCard icon={<Zap className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />} title="دوائر واقعية" sub="Realistic SPICE Lab" />
-              <FeatureMiniCard icon={<Bot className="w-4 h-4 text-[#d97706] dark:text-[#f59e0b]" />} title="ذراع روبوتي 3D" sub="Robotics Manipulator" />
-              <FeatureMiniCard icon={<Activity className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />} title="تحكم وموالفة PID" sub="Control Systems" />
-              <FeatureMiniCard icon={<Cpu className="w-4 h-4 text-[#d97706] dark:text-[#f59e0b]" />} title="PLC & سلمي" sub="Ladder Logic Sim" />
-              <FeatureMiniCard icon={<Layers className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />} title="أنظمة كهرونيوماتيك" sub="Pneumatics Sim" />
-              <FeatureMiniCard icon={<GraduationCap className="w-4 h-4 text-[#d97706] dark:text-[#f59e0b]" />} title="منهاج الجامعات" sub="Yemeni Universities" />
-            </div>
-          </div>
-
-          {/* Mobile WhatsApp Direct Banner */}
-          <WhatsAppContactBanner />
 
         </div>
 
@@ -385,7 +382,7 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
                 🎓 مختبر محاكاة هندسي شامل متكامل في جيبك
               </div>
               <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-                صُمم خصيصاً لطلاب ومهندسي الميكاترونكس بالجامعات اليمنية (صنعاء، عدن، تعز، ذمار، العلوم والتكنولوجيا، إب، حضرموت) لتجربة محاكاة الدوائر الإلكترونية الواقعية، أنظمة التحكم PID، الذراع الروبوتي 3D، النيوماتيك، والـ PLC بكل دقة واحترافية.
+                منصة محاكاة هندسية ذكية شاملة ومتقدمة لتجربة محاكاة الدوائر الإلكترونية الواقعية، أنظمة التحكم PID، الذراع الروبوتي 3D، النيوماتيك، والـ PLC بكل دقة واحترافية.
               </p>
             </div>
 
@@ -399,9 +396,6 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
               <FeatureCard icon={<GraduationCap className="w-5 h-5 text-[#d97706] dark:text-[#f59e0b]" />} title="منهاج الجامعات" sub="سنة 1 إلى 5" />
             </div>
 
-            {/* Desktop WhatsApp Contact Banner */}
-            <WhatsAppContactBanner />
-
           </div>
 
           {/* Right Column: Auth Card */}
@@ -414,8 +408,6 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
               onGuestAccess={onGuestAccess}
               loginPhone={loginPhone}
               setLoginPhone={setLoginPhone}
-              loginPassword={loginPassword}
-              setLoginPassword={setLoginPassword}
               handleLoginSubmit={handleLoginSubmit}
               isSubmittingLogin={isSubmittingLogin}
               loginFeedback={loginFeedback}
@@ -423,14 +415,15 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
               setActName={setActName}
               actPhone={actPhone}
               setActPhone={setActPhone}
-              actPassword={actPassword}
-              setActPassword={setActPassword}
-              actCode={actCode}
-              setActCode={setActCode}
               actUniv={actUniv}
               setActUniv={setActUniv}
               actLevel={actLevel}
               setActLevel={setActLevel}
+              actPackage={actPackage}
+              setActPackage={setActPackage}
+              actCode={actCode}
+              setActCode={setActCode}
+              showActivationInput={showActivationInput}
               handleActivateSubmit={handleActivateSubmit}
               isSubmittingAct={isSubmittingAct}
               actFeedback={actFeedback}
@@ -452,7 +445,25 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
           }}
         />
 
+        {/* Mechatronics Academic Map (Interactive Curriculum, Software & Labs from Year 1 to 5) */}
+        <MechatronicsAcademicMap
+          universityName={actUniv}
+          onOpenAIAdvisor={(promptText) => {
+            setLandingAIInitialPrompt(promptText);
+            setIsLandingAIModalOpen(true);
+          }}
+        />
+
       </main>
+
+      {/* AI Lab Advisor Modal from Landing Page */}
+      <AILabAdvisorModal
+        isOpen={isLandingAIModalOpen}
+        onClose={() => setIsLandingAIModalOpen(false)}
+        universityName={actUniv}
+        academicYear={actLevel}
+        currentExperiment={null}
+      />
 
       {/* Floating WhatsApp Quick Action Button */}
       <a
@@ -490,8 +501,6 @@ interface AuthCardProps {
   onGuestAccess: () => void;
   loginPhone: string;
   setLoginPhone: (v: string) => void;
-  loginPassword: string;
-  setLoginPassword: (v: string) => void;
   handleLoginSubmit: (e: React.FormEvent) => void;
   isSubmittingLogin: boolean;
   loginFeedback: { success: boolean; msg: string } | null;
@@ -499,14 +508,15 @@ interface AuthCardProps {
   setActName: (v: string) => void;
   actPhone: string;
   setActPhone: (v: string) => void;
-  actPassword: string;
-  setActPassword: (v: string) => void;
-  actCode: string;
-  setActCode: (v: string) => void;
   actUniv: string;
   setActUniv: (v: string) => void;
   actLevel: AcademicYear;
   setActLevel: (v: AcademicYear) => void;
+  actPackage: 'term1' | 'term2' | 'annual';
+  setActPackage: (p: 'term1' | 'term2' | 'annual') => void;
+  actCode: string;
+  setActCode: (c: string) => void;
+  showActivationInput: boolean;
   handleActivateSubmit: (e: React.FormEvent) => void;
   isSubmittingAct: boolean;
   actFeedback: { success: boolean; msg: string } | null;
@@ -520,8 +530,6 @@ const AuthCard: React.FC<AuthCardProps> = ({
   onGuestAccess,
   loginPhone,
   setLoginPhone,
-  loginPassword,
-  setLoginPassword,
   handleLoginSubmit,
   isSubmittingLogin,
   loginFeedback,
@@ -529,14 +537,15 @@ const AuthCard: React.FC<AuthCardProps> = ({
   setActName,
   actPhone,
   setActPhone,
-  actPassword,
-  setActPassword,
-  actCode,
-  setActCode,
   actUniv,
   setActUniv,
   actLevel,
   setActLevel,
+  actPackage,
+  setActPackage,
+  actCode,
+  setActCode,
+  showActivationInput,
   handleActivateSubmit,
   isSubmittingAct,
   actFeedback
@@ -547,57 +556,6 @@ const AuthCard: React.FC<AuthCardProps> = ({
       {/* Ambient Decors */}
       <div className="absolute top-0 right-0 w-32 h-32 bg-[#0088ff]/10 rounded-full blur-2xl pointer-events-none" />
       <div className="absolute bottom-0 left-0 w-32 h-32 bg-[#f59e0b]/10 rounded-full blur-2xl pointer-events-none" />
-
-      {/* 24-Hour Free Trial Banner */}
-      <div className={`p-3 sm:p-3.5 rounded-2xl mb-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm relative overflow-hidden border ${
-        trialStatus.isExpired
-          ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-500/50 text-rose-800 dark:text-rose-200'
-          : 'bg-gradient-to-r from-blue-50 via-white to-amber-50/70 dark:from-[#0a1a38] dark:via-[#0e2554] dark:to-[#0a1a38] border-blue-200 dark:border-[#00d2ff]/40'
-      }`}>
-        <div className={`absolute top-0 left-0 w-1.5 h-full ${trialStatus.isExpired ? 'bg-rose-500' : 'bg-[#f59e0b]'}`} />
-        
-        <div className="space-y-0.5 text-right w-full sm:w-auto">
-          <div className="text-xs font-black flex items-center gap-1.5 text-slate-900 dark:text-white">
-            <Clock className={`w-4 h-4 ${trialStatus.isExpired ? 'text-rose-600 dark:text-rose-400' : 'text-[#d97706] dark:text-[#f59e0b]'}`} />
-            <span>
-              {trialStatus.isExpired
-                ? 'انتهت فترة الدخول المجاني (24 ساعة)'
-                : trialStatus.isStarted
-                ? 'الدخول المجاني نشط (متبقي من الـ 24 ساعة)'
-                : 'دخول مجاني تجريبي لمدة 24 ساعة كاملة!'}
-            </span>
-          </div>
-          <p className="text-[10px] text-slate-600 dark:text-slate-300">
-            {trialStatus.isExpired
-              ? 'انتهت الـ 24 ساعة. يتطلب إدخال كود التفعيل والاشتراك للمتابعة.'
-              : trialStatus.isStarted
-              ? `متبقي: ${formatSecondsToHMS(trialStatus.remainingSeconds)}${trialStatus.expiresAtFormatted ? ` • ينتهي في: ${trialStatus.expiresAtFormatted}` : ''}`
-              : '24 ساعة كاملة تبدأ من لحظة بدء استخدامك للمختبر الافتراضي'}
-          </p>
-        </div>
-
-        {trialStatus.isExpired ? (
-          <button
-            type="button"
-            onClick={() => setActiveTab('activate')}
-            className="w-full sm:w-auto px-4 py-2 bg-gradient-to-r from-[#f59e0b] to-[#fbbf24] text-[#040915] font-black text-xs rounded-xl shadow-md transition active:scale-95 shrink-0"
-          >
-            تفعيل كود الحساب
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              authStorage.startTrial();
-              if (onStartTrial) onStartTrial();
-              else onGuestAccess();
-            }}
-            className="w-full sm:w-auto px-4 py-2 bg-gradient-to-r from-[#f59e0b] to-[#fbbf24] hover:from-[#d97706] hover:to-[#f59e0b] text-[#040915] font-black text-xs rounded-xl transition shrink-0 shadow-md active:scale-95 flex items-center justify-center gap-1.5 border border-[#fbbf24]/40"
-          >
-            <span>{trialStatus.isStarted ? 'متابعة المعمل 🚀' : 'بدء تجربة الـ 24 ساعة 🚀'}</span>
-          </button>
-        )}
-      </div>
 
       {/* Switch Tabs (Login vs Activate) */}
       <div className="flex border border-slate-200 dark:border-[#00d2ff]/25 rounded-2xl bg-slate-100 dark:bg-[#070e1e] p-1.5 mb-4 shadow-inner">
@@ -662,25 +620,10 @@ const AuthCard: React.FC<AuthCardProps> = ({
             />
           </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff]" />
-              <span>كلمة السر الخاصة بك:</span>
-            </label>
-            <input
-              type="password"
-              value={loginPassword}
-              onChange={(e) => setLoginPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#070e1e] border border-slate-300 dark:border-[#00d2ff]/25 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-[#0088ff] dark:focus:border-[#00d2ff] focus:ring-1 focus:ring-[#0088ff] dark:focus:ring-[#00d2ff] transition"
-              required
-            />
-          </div>
-
           <button
             type="submit"
             disabled={isSubmittingLogin}
-            className="w-full py-3 bg-gradient-to-r from-[#0088ff] via-[#0055ea] to-[#0088ff] hover:from-[#0077ee] hover:to-[#0044cc] text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-[#0088ff]/25 border border-[#00d2ff]/40 transition active:scale-[0.99] disabled:opacity-50"
+            className="w-full py-3 bg-gradient-to-r from-[#0088ff] via-[#0055ea] to-[#0088ff] hover:from-[#0077ee] hover:to-[#0044cc] text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-[#0088ff]/25 border border-[#00d2ff]/40 transition active:scale-[0.99] disabled:opacity-50 mt-2"
           >
             {isSubmittingLogin ? (
               <span>جاري تسجيل الدخول...</span>
@@ -724,42 +667,25 @@ const AuthCard: React.FC<AuthCardProps> = ({
               value={actName}
               onChange={(e) => setActName(e.target.value)}
               placeholder="المهندس محمد أحمد علي"
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-[#070e1e] border border-slate-300 dark:border-[#00d2ff]/25 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-[#0088ff] dark:focus:border-[#00d2ff] focus:ring-1 focus:ring-[#0088ff] dark:focus:ring-[#00d2ff] transition"
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-[#070e1e] border border-slate-300 dark:border-[#00d2ff]/25 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-[#0088ff] dark:focus:border-[#00d2ff] focus:ring-1 focus:ring-[#0088ff] dark:focus:ring-[#0088ff] transition"
               required
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff]" />
-                <span>رقم الهاتف:</span>
-              </label>
-              <input
-                type="text"
-                value={actPhone}
-                onChange={(e) => setActPhone(e.target.value)}
-                placeholder="771234567"
-                dir="ltr"
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-[#070e1e] border border-slate-300 dark:border-[#00d2ff]/25 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-[#0088ff] dark:focus:border-[#00d2ff] focus:ring-1 focus:ring-[#0088ff] dark:focus:ring-[#00d2ff] transition"
-                required
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff]" />
-                <span>كلمة السر:</span>
-              </label>
-              <input
-                type="password"
-                value={actPassword}
-                onChange={(e) => setActPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-[#070e1e] border border-slate-300 dark:border-[#00d2ff]/25 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-[#0088ff] dark:focus:border-[#00d2ff] focus:ring-1 focus:ring-[#0088ff] dark:focus:ring-[#00d2ff] transition"
-                required
-              />
-            </div>
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+              <Phone className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff]" />
+              <span>رقم الهاتف:</span>
+            </label>
+            <input
+              type="text"
+              value={actPhone}
+              onChange={(e) => setActPhone(e.target.value)}
+              placeholder="771234567"
+              dir="ltr"
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-[#070e1e] border border-slate-300 dark:border-[#00d2ff]/25 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-[#0088ff] dark:focus:border-[#00d2ff] focus:ring-1 focus:ring-[#0088ff] dark:focus:ring-[#00d2ff] transition"
+              required
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -768,17 +694,14 @@ const AuthCard: React.FC<AuthCardProps> = ({
                 <GraduationCap className="w-3.5 h-3.5 text-[#d97706] dark:text-[#f59e0b]" />
                 <span>الجامعة:</span>
               </label>
-              <select
+              <input
+                type="text"
                 value={actUniv}
                 onChange={(e) => setActUniv(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-[#070e1e] border border-slate-300 dark:border-[#00d2ff]/25 rounded-xl text-slate-900 dark:text-slate-200 text-xs focus:outline-none focus:border-[#0088ff] dark:focus:border-[#00d2ff] transition cursor-pointer"
-              >
-                {YEMENI_UNIVERSITIES.map((u) => (
-                  <option key={u.id} value={u.nameAr}>
-                    {u.nameAr}
-                  </option>
-                ))}
-              </select>
+                placeholder="جامعة صنعاء، جامعة عدن..."
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-[#070e1e] border border-slate-300 dark:border-[#00d2ff]/25 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-[#0088ff] dark:focus:border-[#00d2ff] focus:ring-1 focus:ring-[#0088ff] dark:focus:ring-[#00d2ff] transition"
+                required
+              />
             </div>
 
             <div className="space-y-1">
@@ -800,69 +723,95 @@ const AuthCard: React.FC<AuthCardProps> = ({
             </div>
           </div>
 
-          <div className="space-y-1 pt-1">
-            <div className="flex items-center justify-between gap-2">
-              <label className="text-[11px] font-bold text-[#d97706] dark:text-[#f59e0b] flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5 text-[#d97706] dark:text-[#f59e0b]" />
-                <span>كود التفعيل (اختياري لإنشاء حساب، إلزامي للدخول):</span>
-              </label>
-              <a
-                href="https://wa.me/967785500075?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%A3%D8%B1%D8%BA%D8%A8%20%D9%81%D9%8A%20%D8%B7%D9%84%D8%A8%20%D9%83%D9%88%D8%AF%20%D8%AA%D9%81%D8%B9%D9%8A%D9%84%20%D9%84%D9%85%D9%86%D8%B5%D8%A9%20%D8%A7%D9%84%D9%85%D8%AE%D8%AA%D8%A8%D8%B1%D8%A7%D8%AA%20%D8%A7%D9%84%D8%B0%D9%83%D9%8A%D8%A9"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[10px] font-black text-emerald-700 dark:text-[#25D366] hover:underline shrink-0"
+          {/* Subscription Packages */}
+          <div className="space-y-1.5 pt-1">
+            <label className="text-[11px] font-bold text-amber-800 dark:text-[#f59e0b] flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-[#f59e0b]" />
+              <span>اختر باقة الاشتراك الأكاديمية:</span>
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setActPackage('term1')}
+                className={`p-2.5 rounded-xl border text-right transition flex flex-col justify-between ${
+                  actPackage === 'term1'
+                    ? 'bg-amber-500/15 border-amber-500 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/30'
+                    : 'bg-slate-50 dark:bg-[#070e1e] border-slate-200 dark:border-[#00d2ff]/20 text-slate-700 dark:text-slate-300'
+                }`}
               >
-                طلب كود عبر واتساب 785500075
-              </a>
+                <span className="text-[11px] font-bold">باقة ترم أول</span>
+                <span className="text-xs font-black text-amber-700 dark:text-[#f59e0b] mt-1">5,000 ر.ي</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActPackage('term2')}
+                className={`p-2.5 rounded-xl border text-right transition flex flex-col justify-between ${
+                  actPackage === 'term2'
+                    ? 'bg-amber-500/15 border-amber-500 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/30'
+                    : 'bg-slate-50 dark:bg-[#070e1e] border-slate-200 dark:border-[#00d2ff]/20 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                <span className="text-[11px] font-bold">باقة ترم ثاني</span>
+                <span className="text-xs font-black text-amber-700 dark:text-[#f59e0b] mt-1">5,000 ر.ي</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActPackage('annual')}
+                className={`p-2.5 rounded-xl border text-right transition flex flex-col justify-between ${
+                  actPackage === 'annual'
+                    ? 'bg-amber-500/15 border-amber-500 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/30'
+                    : 'bg-slate-50 dark:bg-[#070e1e] border-slate-200 dark:border-[#00d2ff]/20 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                <span className="text-[11px] font-bold">باقة سنوية</span>
+                <span className="text-xs font-black text-amber-700 dark:text-[#f59e0b] mt-1">8,000 ر.ي</span>
+              </button>
             </div>
-            <input
-              type="text"
-              value={actCode}
-              onChange={(e) => setActCode(e.target.value)}
-              placeholder="RQ-XXXX-lab (اتركه فارغاً لإنشاء حساب قيد الانتظار)"
-              dir="ltr"
-              className="w-full px-3 py-2.5 bg-amber-50/50 dark:bg-[#070e1e] border border-amber-400 dark:border-[#f59e0b]/50 rounded-xl text-amber-900 dark:text-amber-200 font-mono text-xs focus:outline-none focus:border-[#f59e0b] focus:ring-1 focus:ring-[#f59e0b] tracking-wider transition"
-            />
           </div>
+
+          {showActivationInput && (
+            <div className="space-y-1 pt-1 animate-fade-in">
+              <label className="text-[11px] font-bold text-emerald-700 dark:text-[#25D366] flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5 text-emerald-600 dark:text-[#25D366]" />
+                <span>أدخل كود التفعيل المستلم من واتساب 785500075:</span>
+              </label>
+              <input
+                type="text"
+                value={actCode}
+                onChange={(e) => setActCode(e.target.value)}
+                placeholder="أدخل كود التفعيل هنا (مثل: RQ-XXXX-lab)"
+                dir="ltr"
+                className="w-full px-3 py-2.5 bg-emerald-50/50 dark:bg-[#070e1e] border-2 border-emerald-500/60 rounded-xl text-emerald-900 dark:text-emerald-200 font-mono text-xs focus:outline-none focus:border-emerald-500 tracking-wider transition"
+                required={showActivationInput}
+              />
+            </div>
+          )}
 
           <button
             type="submit"
             disabled={isSubmittingAct}
-            className="w-full py-3 bg-gradient-to-r from-[#f59e0b] via-[#fbbf24] to-[#f59e0b] hover:from-[#d97706] hover:to-[#f59e0b] text-[#040915] font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-[#f59e0b]/25 border border-[#fbbf24]/50 transition active:scale-[0.99] disabled:opacity-50"
+            className="w-full py-3 bg-gradient-to-r from-[#f59e0b] via-[#fbbf24] to-[#f59e0b] hover:from-[#d97706] hover:to-[#f59e0b] text-[#040915] font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-[#f59e0b]/25 border border-[#fbbf24]/50 transition active:scale-[0.99] disabled:opacity-50 mt-2"
           >
             {isSubmittingAct ? (
-              <span>جاري الحفظ والتفعيل...</span>
-            ) : (
+              <span>جاري المعالجة...</span>
+            ) : showActivationInput ? (
               <>
                 <CheckCircle2 className="w-4 h-4 text-[#040915]" />
-                <span>{actCode.trim() ? 'تفعيل الحساب والدخول إلى المختبرات' : 'إنشاء حساب وطلب التفعيل'}</span>
+                <span>تفعيل الكود والدخول إلى المختبرات 🚀</span>
+              </>
+            ) : (
+              <>
+                <MessageCircle className="w-4 h-4 text-[#040915]" />
+                <span>طلب الاشتراك وفتح واتساب 785500075 💬</span>
               </>
             )}
           </button>
         </form>
       )}
 
-      {/* Quick WhatsApp Assistance Box */}
-      <div className="mt-4 p-3 bg-emerald-50/80 dark:bg-gradient-to-r dark:from-[#071c14] dark:to-[#0a241b] border border-emerald-300 dark:border-[#25D366]/35 rounded-2xl flex items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-[#25D366]/20 border border-[#25D366]/40 flex items-center justify-center text-emerald-700 dark:text-[#25D366] shrink-0">
-            <WhatsAppIcon className="w-4 h-4 text-[#25D366]" />
-          </div>
-          <div className="text-right min-w-0">
-            <span className="text-[10px] text-slate-600 dark:text-slate-400 block truncate">للحصول على كود التفعيل والدعم الفني:</span>
-            <span className="text-xs font-bold text-emerald-700 dark:text-[#25D366] font-mono" dir="ltr">785500075</span>
-          </div>
-        </div>
-        <a
-          href="https://wa.me/967785500075"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="px-3 py-1.5 bg-[#25D366] hover:bg-[#20ba59] text-[#040915] font-black rounded-xl text-[11px] flex items-center gap-1.5 transition active:scale-95 shrink-0 shadow-sm"
-        >
-          <WhatsAppIcon className="w-3.5 h-3.5 text-[#040915]" />
-          <span>واتساب</span>
-        </a>
-      </div>
+
 
       {/* Guest Access Alternative */}
       <div className="mt-3 pt-3 border-t border-slate-200 dark:border-[#00d2ff]/15 text-center">
