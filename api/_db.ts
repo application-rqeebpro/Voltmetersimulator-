@@ -1,11 +1,23 @@
-import { Pool, neonConfig } from '@neondatabase/serverless';
+import { Pool as NeonPool, neonConfig } from '@neondatabase/serverless';
+import { Pool as PgPool } from 'pg';
 import ws from 'ws';
 
 if (!neonConfig.webSocketConstructor) {
   neonConfig.webSocketConstructor = ws;
 }
 
-let pool: Pool | null = null;
+export interface UnifiedPoolClient {
+  query(text: string, values?: any[]): Promise<{ rows: any[]; rowCount?: number | null }>;
+  release(): void;
+}
+
+export interface UnifiedPool {
+  query(text: string, values?: any[]): Promise<{ rows: any[]; rowCount?: number | null }>;
+  connect(): Promise<UnifiedPoolClient>;
+  on(event: string, listener: (...args: any[]) => void): any;
+}
+
+let pool: UnifiedPool | null = null;
 let initPromise: Promise<void> | null = null;
 
 export function getDatabaseUrl(): string | undefined {
@@ -13,26 +25,45 @@ export function getDatabaseUrl(): string | undefined {
          process.env.POSTGRES_URL || 
          process.env.POSTGRES_PRISMA_URL ||
          process.env.POSTGRES_URL_NON_POOLING ||
-         process.env.DATABASE_URL_UNPOOLED;
+         process.env.DATABASE_URL_UNPOOLED ||
+         process.env.SUPABASE_DB_URL;
 }
 
-export function getPool(): Pool | null {
+function isNeonDatabaseUrl(connectionString: string): boolean {
+  return connectionString.toLowerCase().includes('neon.tech');
+}
+
+export function getPool(): UnifiedPool | null {
   const connectionString = getDatabaseUrl();
   if (!connectionString) {
     return null;
   }
 
   if (!pool) {
-    pool = new Pool({
-      connectionString,
-      ssl: true,
-      max: 10,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 10000
-    });
+    if (isNeonDatabaseUrl(connectionString)) {
+      pool = new NeonPool({
+        connectionString,
+        ssl: true,
+        max: 10,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 10000
+      }) as unknown as UnifiedPool;
+    } else {
+      const isLocalhost =
+        connectionString.includes('localhost') ||
+        connectionString.includes('127.0.0.1');
+
+      pool = new PgPool({
+        connectionString,
+        ssl: isLocalhost ? false : { rejectUnauthorized: false },
+        max: 10,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 10000
+      }) as unknown as UnifiedPool;
+    }
 
     pool.on('error', (err: any) => {
-      console.error('Unexpected error on idle Neon PostgreSQL client:', err);
+      console.error('Unexpected error on idle PostgreSQL client:', err);
     });
   }
 

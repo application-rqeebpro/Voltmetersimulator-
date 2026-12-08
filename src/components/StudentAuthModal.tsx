@@ -9,10 +9,11 @@ import {
   Sparkles, 
   CheckCircle2, 
   AlertCircle, 
-  X
+  X,
+  Layers
 } from 'lucide-react';
 import { authStorage } from '../services/authStorage';
-import { StudentUser } from '../types/mechatronics';
+import { AcademicYear, StudentUser } from '../types/mechatronics';
 import { YEMENI_UNIVERSITIES } from '../data/curriculumData';
 
 interface StudentAuthModalProps {
@@ -53,6 +54,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
   const [actPassword, setActPassword] = useState('');
   const [actCode, setActCode] = useState('');
   const [actUniv, setActUniv] = useState('جامعة صنعاء');
+  const [actLevel, setActLevel] = useState<AcademicYear>(1);
   const [isSubmittingAct, setIsSubmittingAct] = useState(false);
   const [actFeedback, setActFeedback] = useState<{ success: boolean; msg: string } | null>(null);
 
@@ -86,7 +88,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
     }
   };
 
-  const handleActivateSubmit = (e: React.FormEvent) => {
+  const handleActivateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setActFeedback(null);
 
@@ -97,12 +99,13 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
 
     setIsSubmittingAct(true);
     try {
-      const res = authStorage.activateAndRegisterStudent({
+      const res = await authStorage.activateAndRegisterStudentAsync({
         name: actName,
         phone: actPhone,
         password: actPassword,
         activationCode: actCode,
-        university: actUniv
+        university: actUniv,
+        academicYear: actLevel,
       });
 
       if (res.success && res.user) {
@@ -329,29 +332,59 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <GraduationCap className="w-3.5 h-3.5 text-amber-600 dark:text-[#fbbf24]" />
-                <span>الجامعة الهندسية:</span>
-              </label>
-              <select
-                value={actUniv}
-                onChange={(e) => setActUniv(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-[#060c1d] border border-slate-300 dark:border-[#00d2ff]/30 rounded-xl text-slate-900 dark:text-slate-200 text-xs focus:outline-none focus:border-sky-500 dark:focus:border-[#00d2ff] transition"
-              >
-                {YEMENI_UNIVERSITIES.map((u) => (
-                  <option key={u.id} value={u.nameAr}>
-                    {u.nameAr}
-                  </option>
-                ))}
-              </select>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <GraduationCap className="w-3.5 h-3.5 text-amber-600 dark:text-[#fbbf24]" />
+                  <span>الجامعة الهندسية:</span>
+                </label>
+                <select
+                  value={actUniv}
+                  onChange={(e) => setActUniv(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[#060c1d] border border-slate-300 dark:border-[#00d2ff]/30 rounded-xl text-slate-900 dark:text-slate-200 text-xs focus:outline-none focus:border-sky-500 dark:focus:border-[#00d2ff] transition"
+                >
+                  {YEMENI_UNIVERSITIES.map((u) => (
+                    <option key={u.id} value={u.nameAr}>
+                      {u.nameAr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-sky-600 dark:text-[#00d2ff]" />
+                  <span>المستوى الدراسي:</span>
+                </label>
+                <select
+                  value={actLevel}
+                  onChange={(e) => setActLevel(Number(e.target.value) as AcademicYear)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[#060c1d] border border-slate-300 dark:border-[#00d2ff]/30 rounded-xl text-slate-900 dark:text-slate-200 text-xs focus:outline-none focus:border-sky-500 dark:focus:border-[#00d2ff] transition"
+                >
+                  <option value={1}>المستوى 1</option>
+                  <option value={2}>المستوى 2</option>
+                  <option value={3}>المستوى 3</option>
+                  <option value={4}>المستوى 4</option>
+                  <option value={5}>المستوى 5</option>
+                </select>
+              </div>
             </div>
 
             <div className="space-y-1 pt-1">
-              <label className="text-[11px] font-bold text-amber-700 dark:text-[#fbbf24] flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5 text-amber-600 dark:text-[#fbbf24]" />
-                <span>كود التفعيل الخاص بك (Activation Code):</span>
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[11px] font-bold text-amber-700 dark:text-[#fbbf24] flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-amber-600 dark:text-[#fbbf24]" />
+                  <span>كود التفعيل الخاص بك:</span>
+                </label>
+                <a
+                  href="https://wa.me/967785500075"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[10px] font-bold text-emerald-600 dark:text-[#25D366] hover:underline"
+                >
+                  طلب كود (785500075)
+                </a>
+              </div>
               <input
                 type="text"
                 value={actCode}

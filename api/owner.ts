@@ -21,7 +21,7 @@ export default async function handler(req: any, res: any) {
 
   await initDatabase();
 
-  const MASTER_OWNER_PASSWORDS = ['785500075', 'mechatronics2026', 'admin785500075', 'owner@yemen'];
+  const MASTER_OWNER_PASSWORDS = ['Admin@2024', '785500075', 'mechatronics2026', 'admin785500075', 'owner@yemen'];
 
   const authHeader = req.headers['authorization'] || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : authHeader.trim();

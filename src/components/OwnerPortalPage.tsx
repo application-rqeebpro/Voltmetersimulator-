@@ -25,7 +25,8 @@ export const OwnerPortalPage: React.FC = () => {
     return saved?.role === 'owner' ? saved : null;
   });
 
-  // 3-Factor Auth Form State
+  // Auth Mode: Quick local password (Admin@2024) or 3-Factor Auth
+  const [authMode, setAuthMode] = useState<'local_password' | 'three_factor'>('local_password');
   const [email, setEmail] = useState('');
   const [pin, setPin] = useState('');
   const [password, setPassword] = useState('');
@@ -37,7 +38,7 @@ export const OwnerPortalPage: React.FC = () => {
   useEffect(() => {
     document.title = 'لوحة تحكم المالك والإدارة | المختبرات والمعامل الذكيه في اليمن';
 
-    // Prevent indexing of the dedicated admin portal domain
+    // Prevent indexing of the dedicated admin portal domain & secret path
     let robotsMeta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
     if (!robotsMeta) {
       robotsMeta = document.createElement('meta');
@@ -50,6 +51,25 @@ export const OwnerPortalPage: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
+
+    if (authMode === 'local_password') {
+      if (!password.trim()) {
+        setFeedback({ success: false, msg: 'يرجى إدخال كلمة مرور المالك المحلية' });
+        return;
+      }
+      setIsSubmitting(true);
+      setTimeout(() => {
+        const res = authStorage.loginOwner(password);
+        if (res.success && res.user) {
+          setFeedback({ success: true, msg: res.message });
+          setTimeout(() => setOwnerUser(res.user!), 250);
+        } else {
+          setFeedback({ success: false, msg: res.message });
+        }
+        setIsSubmitting(false);
+      }, 200);
+      return;
+    }
 
     if (!email.trim() || !pin.trim() || !password.trim()) {
       setFeedback({
@@ -170,12 +190,44 @@ export const OwnerPortalPage: React.FC = () => {
                     تسجيل دخول المالك والمدير
                   </h2>
                   <p className="text-[11px] text-amber-700 dark:text-[#fbbf24]">
-                    بوابة إدارة معزولة للتحقق الثلاثي — {ADMIN_PORTAL_HOST}
+                    المسار السري /rqeebpro-labs • {ADMIN_PORTAL_HOST}
                   </p>
                 </div>
               </div>
 
-              {/* 3-Factor Auth Form */}
+              {/* Mode Switcher */}
+              <div className="px-5 pt-4 flex gap-1.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('local_password');
+                    setFeedback(null);
+                  }}
+                  className={`flex-1 py-2 rounded-xl font-bold border transition ${
+                    authMode === 'local_password'
+                      ? 'bg-[#0055ea] text-white border-[#0055ea]'
+                      : 'bg-slate-100 dark:bg-[#060c1d] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800'
+                  }`}
+                >
+                  كلمة مرور محلية سريعة
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('three_factor');
+                    setFeedback(null);
+                  }}
+                  className={`flex-1 py-2 rounded-xl font-bold border transition ${
+                    authMode === 'three_factor'
+                      ? 'bg-amber-600 text-white border-amber-600'
+                      : 'bg-slate-100 dark:bg-[#060c1d] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800'
+                  }`}
+                >
+                  التحقق الثلاثي (3FA)
+                </button>
+              </div>
+
+              {/* Owner Auth Form */}
               <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
                 {feedback && (
                   <div
@@ -194,52 +246,62 @@ export const OwnerPortalPage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-sky-600 dark:text-[#00d2ff]" />
-                    <span>1. البريد الإلكتروني للمالك:</span>
-                  </label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="owner@engaseel.online"
-                    dir="ltr"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#060c1d] border border-slate-300 dark:border-[#00d2ff]/30 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-amber-500 dark:focus:border-[#fbbf24] focus:ring-1 focus:ring-amber-500 dark:focus:ring-[#fbbf24] transition"
-                    required
-                  />
-                </div>
+                {authMode === 'three_factor' && (
+                  <>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <Mail className="w-3.5 h-3.5 text-sky-600 dark:text-[#00d2ff]" />
+                        <span>1. البريد الإلكتروني للمالك:</span>
+                      </label>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="owner@engaseel.online"
+                        dir="ltr"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#060c1d] border border-slate-300 dark:border-[#00d2ff]/30 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-amber-500 dark:focus:border-[#fbbf24] focus:ring-1 focus:ring-amber-500 dark:focus:ring-[#fbbf24] transition"
+                        required
+                      />
+                    </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <KeyRound className="w-3.5 h-3.5 text-amber-600 dark:text-[#fbbf24]" />
-                    <span>2. رمز PIN السري:</span>
-                  </label>
-                  <input
-                    type="password"
-                    value={pin}
-                    onChange={(e) => setPin(e.target.value)}
-                    placeholder="••••"
-                    maxLength={10}
-                    dir="ltr"
-                    className="w-full px-3.5 py-2.5 bg-amber-50/60 dark:bg-[#060c1d] border border-amber-300 dark:border-[#00d2ff]/30 rounded-xl text-amber-800 dark:text-[#fbbf24] text-xs tracking-widest focus:outline-none focus:border-amber-500 dark:focus:border-[#fbbf24] focus:ring-1 focus:ring-amber-500 dark:focus:ring-[#fbbf24] transition font-mono"
-                    required
-                  />
-                </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <KeyRound className="w-3.5 h-3.5 text-amber-600 dark:text-[#fbbf24]" />
+                        <span>2. رمز PIN السري:</span>
+                      </label>
+                      <input
+                        type="password"
+                        value={pin}
+                        onChange={(e) => setPin(e.target.value)}
+                        placeholder="••••"
+                        maxLength={10}
+                        dir="ltr"
+                        className="w-full px-3.5 py-2.5 bg-amber-50/60 dark:bg-[#060c1d] border border-amber-300 dark:border-[#00d2ff]/30 rounded-xl text-amber-800 dark:text-[#fbbf24] text-xs tracking-widest focus:outline-none focus:border-amber-500 dark:focus:border-[#fbbf24] focus:ring-1 focus:ring-amber-500 dark:focus:ring-[#fbbf24] transition font-mono"
+                        required
+                      />
+                    </div>
+                  </>
+                )}
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5 text-sky-600 dark:text-[#00d2ff]" />
-                    <span>3. كلمة السر الكبرى للمالك:</span>
+                    <span>{authMode === 'three_factor' ? '3. كلمة السر الكبرى للمالك:' : 'كلمة مرور الإدارة المحلية:'}</span>
                   </label>
                   <input
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#060c1d] border border-slate-300 dark:border-[#00d2ff]/30 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-amber-500 dark:focus:border-[#fbbf24] focus:ring-1 focus:ring-amber-500 dark:focus:ring-[#fbbf24] transition"
+                    dir="ltr"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#060c1d] border border-slate-300 dark:border-[#00d2ff]/30 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-amber-500 dark:focus:border-[#fbbf24] focus:ring-1 focus:ring-amber-500 dark:focus:ring-[#fbbf24] transition font-mono"
                     required
                   />
+                  {authMode === 'local_password' && (
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                      دخول محلي فوري بدون أخطاء API (يدعم Admin@2024 أو كلمة سر المالك المعتمدة).
+                    </p>
+                  )}
                 </div>
 
                 <button

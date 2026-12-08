@@ -1,5 +1,6 @@
 export const ADMIN_PORTAL_HOST = 'admin3253.engaseel-lab.online';
 export const ADMIN_PORTAL_URL = `https://${ADMIN_PORTAL_HOST}`;
+export const SECRET_ADMIN_PATH = '/rqeebpro-labs';
 export const MAIN_STUDENT_URL = 'https://engaseel-lab.online';
 
 export function isAdminPortalContext(): boolean {
@@ -11,8 +12,13 @@ export function isAdminPortalContext(): boolean {
     return true;
   }
 
-  // Fallback path for local development or single-domain preview environments
-  if (path === '/admin3253' || path.startsWith('/admin3253/')) {
+  // Secret owner admin path /rqeebpro-labs and legacy /admin3253
+  if (
+    path === SECRET_ADMIN_PATH ||
+    path.startsWith(`${SECRET_ADMIN_PATH}/`) ||
+    path === '/admin3253' ||
+    path.startsWith('/admin3253/')
+  ) {
     return true;
   }
 

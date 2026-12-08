@@ -42,12 +42,14 @@ import {
   LogOut,
   Megaphone
 } from 'lucide-react';
-import { StudentUser, Experiment, AcademicYear, LabCategory, AccessRequest } from '../types/mechatronics';
+import { StudentUser, Experiment, AcademicYear, LabCategory, AccessRequest, ActivationCodeRecord } from '../types/mechatronics';
 import { authStorage, DEFAULT_OWNER_PASSWORD, MASTER_OWNER_PASSWORDS, NeonDbStatus } from '../services/authStorage';
 import { YEMENI_UNIVERSITIES } from '../data/curriculumData';
 import { SECRET_ACTIVATION_CODES, getUsedActivationCodes } from '../data/activationCodes';
 import { getStudentPortalOrigin } from '../utils/portalRouting';
 import { OwnerServicesMarketingTab } from './OwnerServicesMarketingTab';
+import { OwnerSupabaseContentTab } from './OwnerSupabaseContentTab';
+import { supabasePlatformService } from '../services/supabasePlatformService';
 
 interface OwnerAdminModalProps {
   isOpen: boolean;
@@ -64,10 +66,15 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
   standalone = false,
   onLogout,
 }) => {
-  const [activeTab, setActiveTab] = useState<'requests' | 'users' | 'create_account' | 'activation_codes' | 'activate' | 'neon_db' | 'add_lesson' | 'services_marketing' | 'security'>('requests');
+  const [activeTab, setActiveTab] = useState<'supabase_content' | 'requests' | 'users' | 'create_account' | 'activation_codes' | 'activate' | 'neon_db' | 'add_lesson' | 'services_marketing' | 'security'>('supabase_content');
   const [codeSearchQuery, setCodeSearchQuery] = useState<string>('');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [usedCodesSet, setUsedCodesSet] = useState<Set<string>>(() => getUsedActivationCodes());
+  const [activationCodesList, setActivationCodesList] = useState<ActivationCodeRecord[]>([]);
+  const [isSyncingRegistryCodes, setIsSyncingRegistryCodes] = useState<boolean>(false);
+  const [registrySyncMsg, setRegistrySyncMsg] = useState<string | null>(null);
+  const [totalLabsCount, setTotalLabsCount] = useState<number>(10);
+  const [totalLibraryCount, setTotalLibraryCount] = useState<number>(6);
   const [usersList, setUsersList] = useState<StudentUser[]>([]);
   const [accessRequests, setAccessRequests] = useState<AccessRequest[]>([]);
   const [neonStatus, setNeonStatus] = useState<NeonDbStatus | null>(null);
@@ -138,11 +145,22 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
     const silent = typeof silentParam === 'boolean' ? silentParam : false;
     if (!silent) setIsLoadingDb(true);
     try {
-      const [status, ownerData] = await Promise.all([
+      const [status, ownerData, fetchedLabs, fetchedLib, fetchedCodes] = await Promise.all([
         authStorage.checkDatabaseStatus(),
-        authStorage.getOwnerDataFromDatabase()
+        authStorage.getOwnerDataFromDatabase(),
+        supabasePlatformService.fetchLabs(),
+        supabasePlatformService.fetchLibraryResources(),
+        supabasePlatformService.fetchActivationCodes(),
       ]);
       setNeonStatus(status);
+      setTotalLabsCount(fetchedLabs.length);
+      setTotalLibraryCount(fetchedLib.length);
+      setActivationCodesList(fetchedCodes);
+      const nextUsed = new Set<string>(getUsedActivationCodes());
+      fetchedCodes.forEach((c) => {
+        if (c.is_used) nextUsed.add(c.code);
+      });
+      setUsedCodesSet(nextUsed);
 
       if (ownerData.success && Array.isArray(ownerData.users)) {
         setUsersList(ownerData.users);
@@ -164,7 +182,7 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
         setCurrentOwnerPassword(ownerData.ownerPassword);
       }
     } catch (e) {
-      console.warn('Error loading owner data from Neon DB:', e);
+      console.warn('Error loading owner data:', e);
       if (!neonStatus?.connected) {
         setUsersList(authStorage.getUsers());
         setAccessRequests(authStorage.getAccessRequests());
@@ -514,16 +532,24 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
           </div>
         </div>
 
-        {/* Quick Stats Bar (Connected to Neon DB) */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-3 bg-slate-100/80 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 text-xs text-center font-mono">
+        {/* Quick Stats Bar (Connected to Supabase + Postgres DB) */}
+        <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 p-3 bg-slate-100/80 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 text-xs text-center font-mono">
           <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
             <span className="text-slate-500 dark:text-slate-400 font-sans block text-[10px]">إجمالي الطلاب</span>
             <span className="text-base font-black text-slate-900 dark:text-white">{totalUsers}</span>
           </div>
 
           <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-emerald-200 dark:border-emerald-900/40 shadow-xs">
-            <span className="text-emerald-700 dark:text-emerald-400 font-sans block text-[10px]">المفعلون</span>
+            <span className="text-emerald-700 dark:text-emerald-400 font-sans block text-[10px]">المشتركون المفعلون</span>
             <span className="text-base font-black text-emerald-700 dark:text-emerald-400">{activatedUsers}</span>
+          </div>
+
+          <div
+            onClick={() => setActiveTab('supabase_content')}
+            className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-cyan-200 dark:border-[#00d2ff]/30 shadow-xs cursor-pointer hover:bg-cyan-50 dark:hover:bg-[#0a1a38]"
+          >
+            <span className="text-blue-700 dark:text-[#00d2ff] font-sans block text-[10px]">إجمالي المختبرات</span>
+            <span className="text-base font-black text-blue-700 dark:text-[#00d2ff]">{totalLabsCount}</span>
           </div>
 
           <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-blue-200 dark:border-blue-900/40 shadow-xs">
@@ -540,16 +566,16 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
                 ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-500/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
                 : 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-500/40 hover:bg-amber-100 dark:hover:bg-amber-900/40'
             }`}
-            title="انقر لفحص تفاصيل قاعدة بيانات Neon"
+            title="انقر لفحص تفاصيل قاعدة بيانات Postgres / Neon"
           >
-            <span className="text-slate-600 dark:text-slate-400 font-sans block text-[10px]">قاعدة بيانات Neon</span>
+            <span className="text-slate-600 dark:text-slate-400 font-sans block text-[10px]">المكتبة / السيرفر</span>
             <span className={`text-xs font-black flex items-center justify-center gap-1 mt-0.5 ${neonStatus?.connected ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
               <span className={`w-2 h-2 rounded-full ${neonStatus?.connected ? 'bg-emerald-500 dark:bg-emerald-400 animate-pulse' : 'bg-amber-500 dark:bg-amber-400'}`} />
-              <span>{neonStatus?.connected ? `متصلة (${neonStatus.latencyMs || 0}ms)` : 'غير متصلة'}</span>
+              <span>{totalLibraryCount} موارد • {neonStatus?.connected ? 'متصل' : 'محلي'}</span>
             </span>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-purple-200 dark:border-purple-900/40 col-span-2 sm:col-span-1 shadow-xs">
+          <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-purple-200 dark:border-purple-900/40 shadow-xs">
             <span className="text-purple-700 dark:text-purple-400 font-sans block text-[10px]">كلمة سر المالك</span>
             <span className="text-xs font-black text-purple-800 dark:text-purple-300 truncate font-mono">
               {showPassword ? currentOwnerPassword : '•••••••'}
@@ -560,6 +586,18 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
         {/* Tab Navigation */}
         <div className="flex flex-wrap border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-4 text-xs">
           <button
+            onClick={() => setActiveTab('supabase_content')}
+            className={`py-3 px-3.5 font-bold border-b-2 transition flex items-center gap-1.5 ${
+              activeTab === 'supabase_content'
+                ? 'border-cyan-500 text-blue-700 dark:text-[#00d2ff] bg-white dark:bg-slate-900/40'
+                : 'border-transparent text-blue-700 dark:text-[#00d2ff]/90 hover:text-blue-900 dark:hover:text-[#00d2ff]'
+            }`}
+          >
+            <Database className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />
+            <span>المختبرات والمكتبة (Supabase)</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('requests')}
             className={`py-3 px-3.5 font-bold border-b-2 transition flex items-center gap-1.5 ${
               activeTab === 'requests'
@@ -568,7 +606,7 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
             }`}
           >
             <Inbox className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <span>طلبات الهواتف المشتركة ({accessRequests.filter(r => r.status === 'pending').length})</span>
+            <span>طلبات الهواتف ({accessRequests.filter(r => r.status === 'pending').length})</span>
           </button>
 
           <button
@@ -1785,7 +1823,10 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
                 <p className="text-[11px] text-slate-600 dark:text-slate-400">
                   بالإضافة لأي كلمة سر مخصصة تقوم بإنشائها، تبقى الكلمات التالية تعمل دائماً لضمان عدم إغلاق حساب المالك أبداً:
                 </p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono text-[11px] text-center">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px] text-center">
+                  <div className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-700/50 p-2 rounded-xl text-emerald-700 dark:text-emerald-300 font-bold shadow-xs">
+                    Admin@2024
+                  </div>
                   <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 rounded-xl text-amber-700 dark:text-amber-300 font-bold shadow-xs">
                     785500075
                   </div>
@@ -1815,79 +1856,136 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
             </div>
           )}
 
+          {/* TAB: SUPABASE LABS, LIBRARY RESOURCES & CONTENT MANAGEMENT */}
+          {activeTab === 'supabase_content' && (
+            <OwnerSupabaseContentTab onDataChanged={() => loadData(true)} />
+          )}
+
           {/* TAB: SERVICES SHOWCASE & SOCIAL MEDIA POSTERS */}
           {activeTab === 'services_marketing' && (
             <OwnerServicesMarketingTab />
           )}
 
           {/* TAB: SECRET ACTIVATION CODES REGISTRY (FOR OWNER ONLY) */}
-          {activeTab === 'activation_codes' && (
-            <div className="space-y-4">
-              {/* Header Box */}
-              <div className="bg-indigo-50/60 dark:bg-slate-950/80 border border-indigo-200 dark:border-indigo-500/30 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <KeyRound className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                    <h4 className="font-bold text-sm text-slate-900 dark:text-white">سجل أكواد التفعيل المعتمدة للمشتركين</h4>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/40">
-                      خاص بالمالك حصراً
-                    </span>
+          {activeTab === 'activation_codes' && (() => {
+            const displayCodes: ActivationCodeRecord[] =
+              activationCodesList.length > 0
+                ? activationCodesList
+                : Array.from(SECRET_ACTIVATION_CODES).map((code) => ({
+                    code,
+                    is_used: usedCodesSet.has(code) || usedCodesSet.has(code.toUpperCase()),
+                    used_by: usedCodesSet.has(code) ? 'مستخدم' : null,
+                    used_at: null,
+                  }));
+
+            const usedTotal = displayCodes.filter(
+              (c) => c.is_used || usedCodesSet.has(c.code) || usedCodesSet.has(c.code.toUpperCase())
+            ).length;
+
+            const filteredCodes = displayCodes.filter(
+              (c) =>
+                !codeSearchQuery ||
+                c.code.toLowerCase().includes(codeSearchQuery.toLowerCase()) ||
+                (c.used_by && c.used_by.toLowerCase().includes(codeSearchQuery.toLowerCase()))
+            );
+
+            return (
+              <div className="space-y-4">
+                {/* Header Box */}
+                <div className="bg-indigo-50/60 dark:bg-slate-950/80 border border-indigo-200 dark:border-indigo-500/30 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <KeyRound className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">سجل أكواد التفعيل المعتمدة للمشتركين ({displayCodes.length} كود)</h4>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/40">
+                        متصل بـ Supabase
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                      جميع الأكواد الـ 300 مع حالة كل كود ورقم الطالب الذي فعّل به لتسهيل المتابعة ومنح الاشتراكات.
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                    هذه الأكواد خاصة بك كمالك للمنصة لتقديمها للطلاب عند الاشتراك ليقوموا بتفعيل حساباتهم فورياً.
-                  </p>
+
+                  <div className="flex items-center gap-2 text-xs font-mono">
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-xl text-center shadow-xs">
+                      <span className="text-[10px] text-slate-500 block font-sans">إجمالي الأكواد</span>
+                      <span className="text-slate-900 dark:text-white font-bold">{displayCodes.length}</span>
+                    </div>
+                    <div className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-900/40 px-3 py-1.5 rounded-xl text-center shadow-xs">
+                      <span className="text-[10px] text-emerald-600 dark:text-emerald-500 block font-sans">المتاحة</span>
+                      <span className="text-emerald-700 dark:text-emerald-400 font-bold">{displayCodes.length - usedTotal}</span>
+                    </div>
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-xl text-center shadow-xs">
+                      <span className="text-[10px] text-slate-500 block font-sans">المستخدمة</span>
+                      <span className="text-amber-600 dark:text-amber-400 font-bold">{usedTotal}</span>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2 text-xs font-mono">
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-xl text-center shadow-xs">
-                    <span className="text-[10px] text-slate-500 block font-sans">إجمالي الأكواد</span>
-                    <span className="text-slate-900 dark:text-white font-bold">{Array.from(SECRET_ACTIVATION_CODES).length}</span>
+                {registrySyncMsg && (
+                  <div className="p-3 rounded-xl bg-cyan-50 dark:bg-[#082245] border border-cyan-200 dark:border-[#00d2ff]/40 text-xs text-cyan-900 dark:text-[#00d2ff] font-bold">
+                    {registrySyncMsg}
                   </div>
-                  <div className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-900/40 px-3 py-1.5 rounded-xl text-center shadow-xs">
-                    <span className="text-[10px] text-emerald-600 dark:text-emerald-500 block font-sans">المتاحة</span>
-                    <span className="text-emerald-700 dark:text-emerald-400 font-bold">{Array.from(SECRET_ACTIVATION_CODES).length - usedCodesSet.size}</span>
+                )}
+
+                {/* Search and Action Bar */}
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={codeSearchQuery}
+                      onChange={(e) => setCodeSearchQuery(e.target.value)}
+                      placeholder="ابحث بالكود أو رقم الهاتف المستخدم (مثال: RQ-9938 أو 77...)..."
+                      dir="ltr"
+                      className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl pr-9 pl-4 py-2 text-xs text-slate-900 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
+                    />
                   </div>
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-xl text-center shadow-xs">
-                    <span className="text-[10px] text-slate-500 block font-sans">المستخدمة</span>
-                    <span className="text-amber-600 dark:text-amber-400 font-bold">{usedCodesSet.size}</span>
-                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isSyncingRegistryCodes}
+                    onClick={async () => {
+                      setIsSyncingRegistryCodes(true);
+                      setRegistrySyncMsg(null);
+                      try {
+                        const res = await supabasePlatformService.seedAll300CodesToSupabase();
+                        setRegistrySyncMsg(res.message);
+                        await loadData(true);
+                      } finally {
+                        setIsSyncingRegistryCodes(false);
+                      }
+                    }}
+                    className="px-3.5 py-2 bg-cyan-50 dark:bg-[#082245] hover:bg-cyan-100 dark:hover:bg-[#0c2d5c] text-blue-700 dark:text-[#00d2ff] border border-cyan-200 dark:border-[#00d2ff]/40 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition shrink-0 disabled:opacity-60"
+                  >
+                    {isSyncingRegistryCodes ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Database className="w-3.5 h-3.5" />
+                    )}
+                    <span>مزامنة 300 كود مع Supabase</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const allCodesText = displayCodes.map((c) => c.code).join('\n');
+                      navigator.clipboard.writeText(allCodesText);
+                      setCopiedCode('ALL');
+                      setTimeout(() => setCopiedCode(null), 2000);
+                    }}
+                    className="px-3.5 py-2 bg-indigo-50 dark:bg-indigo-600/30 hover:bg-indigo-100 dark:hover:bg-indigo-600/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/40 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition shrink-0"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>{copiedCode === 'ALL' ? 'تم نسخ جميع الأكواد!' : 'نسخ قائمة الأكواد بالكامل'}</span>
+                  </button>
                 </div>
-              </div>
 
-              {/* Search and Action Bar */}
-              <div className="flex flex-col sm:flex-row gap-2">
-                <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={codeSearchQuery}
-                    onChange={(e) => setCodeSearchQuery(e.target.value)}
-                    placeholder="ابحث في الأكواد (مثال: RQ-9938 أو 8015)..."
-                    dir="ltr"
-                    className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl pr-9 pl-4 py-2 text-xs text-slate-900 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
-                  />
-                </div>
-
-                <button
-                  onClick={() => {
-                    const allCodesText = Array.from(SECRET_ACTIVATION_CODES).join('\n');
-                    navigator.clipboard.writeText(allCodesText);
-                    setCopiedCode('ALL');
-                    setTimeout(() => setCopiedCode(null), 2000);
-                  }}
-                  className="px-3.5 py-2 bg-indigo-50 dark:bg-indigo-600/30 hover:bg-indigo-100 dark:hover:bg-indigo-600/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/40 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition shrink-0"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>{copiedCode === 'ALL' ? 'تم نسخ جميع الأكواد!' : 'نسخ قائمة الأكواد بالكامل'}</span>
-                </button>
-              </div>
-
-              {/* Codes Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 max-h-[500px] overflow-y-auto pr-1">
-                {Array.from(SECRET_ACTIVATION_CODES)
-                  .filter(c => !codeSearchQuery || c.toLowerCase().includes(codeSearchQuery.toLowerCase()))
-                  .map((code, idx) => {
-                    const isUsed = usedCodesSet.has(code) || usedCodesSet.has(code.toUpperCase());
+                {/* Codes Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 max-h-[500px] overflow-y-auto pr-1">
+                  {filteredCodes.map((entry, idx) => {
+                    const code = entry.code;
+                    const isUsed = entry.is_used || usedCodesSet.has(code) || usedCodesSet.has(code.toUpperCase());
                     const isCopied = copiedCode === code;
                     return (
                       <div
@@ -1902,13 +2000,13 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
                             ? 'bg-slate-100 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800/80 text-slate-400 dark:text-slate-500'
                             : 'bg-white dark:bg-slate-950 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500/50 text-slate-800 dark:text-slate-200'
                         }`}
-                        title="انقر لنسخ الكود فوراً"
+                        title={entry.used_by ? `مستخدم بواسطة: ${entry.used_by}` : 'انقر لنسخ الكود فوراً'}
                       >
                         <div className="flex items-center justify-between gap-1 mb-1">
                           <span className="text-[10px] text-slate-500 font-mono">#{idx + 1}</span>
                           <span className={`text-[9px] px-1.5 py-0.2 rounded font-bold ${
                             isUsed
-                              ? 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                              ? 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30'
                               : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20'
                           }`}>
                             {isUsed ? 'مستخدم' : 'جاهز'}
@@ -1919,6 +2017,12 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
                           {code}
                         </div>
 
+                        {entry.used_by && isUsed && (
+                          <div className="text-[10px] font-mono text-amber-700 dark:text-amber-400 truncate mb-0.5">
+                            {entry.used_by}
+                          </div>
+                        )}
+
                         <div className="text-[10px] text-slate-500 flex items-center justify-between pt-1 border-t border-slate-200 dark:border-slate-900 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">
                           <span>{isCopied ? 'تم النسخ ✓' : 'انقر للنسخ'}</span>
                           <Copy className="w-3 h-3 opacity-60 group-hover:opacity-100" />
@@ -1926,9 +2030,10 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
                       </div>
                     );
                   })}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       </div>
 

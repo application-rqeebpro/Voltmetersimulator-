@@ -187,3 +187,52 @@ export interface LadderElement {
   presetTime?: number; // for timer
   elapsedTime?: number;
 }
+
+export type LabResourceType = 'book' | 'video' | 'reference';
+
+export interface LabItem {
+  id: string;
+  name: string;
+  description: string;
+  url: string;
+  category: string;
+  icon: string;
+  is_active: boolean;
+  sort_order?: number;
+  created_at?: string;
+}
+
+export interface LibraryResource {
+  id: string;
+  title: string;
+  resource_type: LabResourceType;
+  description: string;
+  url: string;
+  cover_url?: string | null;
+  file_url?: string | null;
+  created_at?: string;
+}
+
+export interface StudentStatistics {
+  student_id: string;
+  phone?: string;
+  completed_labs: number;
+  watched_videos: number;
+  completed_lab_ids: string[];
+  watched_video_ids: string[];
+  updated_at?: string;
+}
+
+export interface ActivationCodeRecord {
+  code: string;
+  is_used: boolean;
+  used_by?: string | null;
+  used_at?: string | null;
+}
+
+export interface PlatformSetting {
+  key: string;
+  value: string;
+  updated_at?: string;
+}
+

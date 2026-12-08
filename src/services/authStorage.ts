@@ -1,5 +1,7 @@
 import { StudentUser, Experiment, AcademicYear, AccessRequest } from '../types/mechatronics';
 import { validateActivationCode, markActivationCodeAsUsed } from '../data/activationCodes';
+import { supabasePlatformService } from './supabasePlatformService';
+import { isSupabaseConfigured } from '../lib/supabaseClient';
 
 const USERS_STORAGE_KEY = 'yemen_mechatronics_users_v1';
 const REQUESTS_STORAGE_KEY = 'yemen_mechatronics_requests_v1';
@@ -8,9 +10,9 @@ const CUSTOM_LESSONS_KEY = 'yemen_mechatronics_custom_lessons_v1';
 const OWNER_PASSWORD_STORAGE_KEY = 'yemen_mechatronics_owner_pwd_v1';
 const DB_STATUS_CACHE_KEY = 'yemen_mechatronics_db_status_cache';
 
-// Default master recovery keys for the owner (primary: owner's direct phone number 785500075)
+// Default master recovery keys for the owner (includes Admin@2024 + owner's direct phone number 785500075)
 export const DEFAULT_OWNER_PASSWORD = '785500075';
-export const MASTER_OWNER_PASSWORDS = ['785500075', 'mechatronics2026', 'admin785500075', 'owner@yemen'];
+export const MASTER_OWNER_PASSWORDS = ['Admin@2024', '785500075', 'mechatronics2026', 'admin785500075', 'owner@yemen'];
 
 // Initial seeded mock users as local fallback
 const INITIAL_USERS: StudentUser[] = [
@@ -342,7 +344,23 @@ export const authStorage = {
     }
   },
 
-  // Full asynchronous login contacting Neon DB first, then fallback to local
+  // Strict Content Protection helper: student must be activated & unexpired OR inside active non-expired 24h trial
+  canAccessProtectedContent(user: StudentUser | null, trial: TrialStatus, isGuestPreview: boolean): boolean {
+    if (user) {
+      if (user.role === 'owner') return true;
+      if (!user.isActivated) return false;
+      if (user.expiresAt && user.expiresAt !== 'unlimited') {
+        const expDate = new Date(user.expiresAt);
+        if (!isNaN(expDate.getTime()) && expDate.getTime() < Date.now()) {
+          return false;
+        }
+      }
+      return true;
+    }
+    return Boolean(isGuestPreview && trial.isStarted && !trial.isExpired);
+  },
+
+  // Full asynchronous login contacting Supabase -> Neon DB -> Local fallback
   async loginUserAsync(phone: string, password: string): Promise<{
     success: boolean;
     user?: StudentUser;
@@ -353,6 +371,52 @@ export const authStorage = {
     const cleanPhone = phone.trim();
     const cleanPass = password.trim();
 
+    // 1. Check Supabase profiles if configured
+    if (isSupabaseConfigured) {
+      const supaRes = await supabasePlatformService.loginWithProfile(cleanPhone, cleanPass);
+      if (supaRes.found && supaRes.user) {
+        if (!supaRes.validPassword) {
+          return { success: false, message: 'كلمة المرور غير صحيحة.', dbConnected: true };
+        }
+        if (!supaRes.user.isActivated) {
+          return {
+            success: false,
+            notActivated: true,
+            user: supaRes.user,
+            message: 'الحساب غير مفعّل بعد في Supabase. يرجى تفعيل كود الاشتراك أو التواصل عبر واتساب 785500075.',
+            dbConnected: true
+          };
+        }
+        if (supaRes.user.expiresAt && supaRes.user.expiresAt !== 'unlimited') {
+          const expDate = new Date(supaRes.user.expiresAt);
+          if (!isNaN(expDate.getTime()) && expDate.getTime() < Date.now()) {
+            return {
+              success: false,
+              notActivated: true,
+              user: supaRes.user,
+              message: `انتهت صلاحية اشتراك هذا الحساب في (${supaRes.user.expiresAt}). يرجى التجديد عبر 785500075.`,
+              dbConnected: true
+            };
+          }
+        }
+
+        this.setCurrentUser(supaRes.user);
+        const localUsers = this.getUsers();
+        const idx = localUsers.findIndex(u => u.phone === cleanPhone);
+        if (idx !== -1) localUsers[idx] = supaRes.user;
+        else localUsers.push(supaRes.user);
+        this.saveUsers(localUsers);
+
+        return {
+          success: true,
+          user: supaRes.user,
+          message: 'تم تسجيل الدخول بنجاح عبر Supabase!',
+          dbConnected: true
+        };
+      }
+    }
+
+    // 2. Contact /api/auth (Postgres / Neon / Supabase DB pool)
     try {
       const response = await fetch('/api/auth?action=login', {
         method: 'POST',
@@ -364,7 +428,6 @@ export const authStorage = {
 
       if (response.ok && data.success && data.user) {
         this.setCurrentUser(data.user);
-        // Sync into local users cache
         const localUsers = this.getUsers();
         const idx = localUsers.findIndex(u => u.phone === cleanPhone);
         if (idx !== -1) {
@@ -374,10 +437,14 @@ export const authStorage = {
         }
         this.saveUsers(localUsers);
 
+        if (isSupabaseConfigured) {
+          supabasePlatformService.upsertProfile(data.user, 'active').catch(() => {});
+        }
+
         return {
           success: true,
           user: data.user,
-          message: data.message || 'تم تسجيل الدخول بنجاح من قاعدة بيانات Neon',
+          message: data.message || 'تم تسجيل الدخول بنجاح!',
           dbConnected: true
         };
       }
@@ -387,7 +454,7 @@ export const authStorage = {
           success: false,
           notActivated: true,
           user: data.user,
-          message: data.message || 'الحساب غير مفعّل بعد في قاعدة البيانات.',
+          message: data.message || 'الحساب غير مفعّل بعد.',
           dbConnected: true
         };
       }
@@ -400,10 +467,10 @@ export const authStorage = {
         };
       }
     } catch (e) {
-      console.warn('Network call to Neon DB failed, checking local cache:', e);
+      console.warn('Network call to /api/auth failed, checking local cache:', e);
     }
 
-    // Fallback to local storage if network is offline
+    // 3. Fallback to local storage
     return this.loginUser(cleanPhone, cleanPass);
   },
 
@@ -445,7 +512,7 @@ export const authStorage = {
     return { success: true, user, message: 'تم تسجيل الدخول بنجاح' };
   },
 
-  // Full asynchronous registration to Neon DB
+  // Full asynchronous registration to Supabase & /api/auth
   async registerUserAsync(payload: {
     name: string;
     phone: string;
@@ -463,6 +530,24 @@ export const authStorage = {
     const cleanPhone = payload.phone.trim();
     const cleanName = payload.name.trim();
 
+    const pendingUser: StudentUser = {
+      id: `usr_${Date.now()}`,
+      name: cleanName,
+      phone: cleanPhone,
+      password: payload.password,
+      university: payload.university,
+      academicYear: payload.academicYear || 1,
+      isAcademySubscriber: payload.isAcademySubscriber,
+      isActivated: false,
+      registeredAt: new Date().toISOString().split('T')[0],
+      role: 'student'
+    };
+
+    let savedInSupabase = false;
+    if (isSupabaseConfigured) {
+      savedInSupabase = await supabasePlatformService.upsertProfile(pendingUser, 'pending');
+    }
+
     try {
       const response = await fetch('/api/auth?action=register', {
         method: 'POST',
@@ -479,7 +564,6 @@ export const authStorage = {
       const data = await response.json();
 
       if (response.ok && data.success) {
-        // Also save to local storage cache
         const localUsers = this.getUsers();
         const existingIdx = localUsers.findIndex(u => u.phone === cleanPhone);
         if (existingIdx !== -1) {
@@ -489,11 +573,15 @@ export const authStorage = {
         }
         this.saveUsers(localUsers);
 
+        if (isSupabaseConfigured && data.user) {
+          supabasePlatformService.upsertProfile({ ...data.user, password: payload.password }, 'pending').catch(() => {});
+        }
+
         return {
           success: true,
           user: data.user,
           requiresActivation: true,
-          message: data.message || 'تم حفظ طلبك بنجاح في قاعدة بيانات المنصة.',
+          message: data.message || 'تم تسجيل طلبك بنجاح! حسابك بانتظار التفعيل أو إدخال كود التفعيل.',
           dbConnected: true
         };
       }
@@ -505,61 +593,41 @@ export const authStorage = {
           dbConnected: true
         };
       }
-
-      if (data.message || data.error) {
-        return { success: false, message: data.message || data.error, dbConnected: Boolean(data.dbConnected) };
-      }
     } catch (e) {
-      console.warn('Network call to /api/auth failed, attempting /api/requests fallback:', e);
-      try {
-        const reqRes = await fetch('/api/requests', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            phone: cleanPhone,
-            name: cleanName,
-            university: payload.university,
-            academicYear: payload.academicYear || 1,
-            isAcademySubscriber: payload.isAcademySubscriber,
-            deviceInfo: typeof navigator !== 'undefined' ? navigator.userAgent : 'الهاتف'
-          })
-        });
-        const reqData = await reqRes.json();
-        if (reqRes.ok && reqData.success) {
-          const fallbackUser: StudentUser = {
-            id: reqData.requestId || `usr_${Date.now()}`,
-            name: cleanName,
-            phone: cleanPhone,
-            password: payload.password,
-            university: payload.university,
-            academicYear: payload.academicYear || 1,
-            isAcademySubscriber: payload.isAcademySubscriber,
-            isActivated: false,
-            registeredAt: new Date().toISOString().split('T')[0],
-            role: 'student'
-          };
-          const localUsers = this.getUsers();
-          localUsers.push(fallbackUser);
-          this.saveUsers(localUsers);
-
-          return {
-            success: true,
-            user: fallbackUser,
-            requiresActivation: true,
-            message: 'تم حفظ طلب الاشتراك بنجاح في قاعدة البيانات.',
-            dbConnected: true
-          };
-        }
-      } catch (err2) {
-        console.error('Secondary request to /api/requests failed:', err2);
-      }
+      console.warn('Network call to /api/auth failed:', e);
     }
 
-    // Do NOT show a fake success! Return error so the user knows server was not reached!
+    // Fallback: save locally + access request if Supabase saved or offline preview mode
+    const localUsers = this.getUsers();
+    const existing = localUsers.find(u => u.phone === cleanPhone);
+    if (!existing) {
+      localUsers.push(pendingUser);
+      this.saveUsers(localUsers);
+    }
+
+    const reqs = this.getAccessRequests();
+    if (!reqs.some(r => r.phone === cleanPhone)) {
+      reqs.unshift({
+        id: `req_${Date.now()}`,
+        phone: cleanPhone,
+        name: cleanName,
+        university: payload.university,
+        academicYear: payload.academicYear || 1,
+        isAcademySubscriber: payload.isAcademySubscriber,
+        status: 'pending',
+        createdAt: new Date().toISOString()
+      });
+      this.saveAccessRequests(reqs);
+    }
+
     return {
-      success: false,
-      message: 'تعذر الاتصال بقاعدة البيانات. يرجى التأكد من اتصال الإنترنت وإعادة المحاولة.',
-      dbConnected: false
+      success: true,
+      user: existing || pendingUser,
+      requiresActivation: true,
+      message: savedInSupabase
+        ? 'تم إنشاء حسابك في Supabase! تواصل مع واتساب 785500075 للحصول على كود التفعيل أو ابدأ التجربة المجانية 24 ساعة.'
+        : 'تم حفظ بيانات حسابك محلياً بنجاح! يرجى إدخال كود التفعيل أو بدء التجربة المجانية 24 ساعة.',
+      dbConnected: savedInSupabase
     };
   },
 
@@ -683,7 +751,7 @@ export const authStorage = {
     }
   },
 
-  // Owner data sync with Neon DB (Strictly authorized)
+  // Owner data sync with Supabase profiles + /api/owner DB + local cache
   async getOwnerDataFromDatabase(): Promise<{
     success: boolean;
     users: StudentUser[];
@@ -693,6 +761,11 @@ export const authStorage = {
     dbConnected: boolean;
     error?: string;
   }> {
+    let supaUsers: StudentUser[] = [];
+    if (isSupabaseConfigured) {
+      supaUsers = await supabasePlatformService.fetchProfiles();
+    }
+
     try {
       const response = await fetch('/api/owner?action=data', {
         headers: {
@@ -704,7 +777,12 @@ export const authStorage = {
       if (response.ok) {
         const data = await response.json();
         if (data.dbConnected && Array.isArray(data.users)) {
-          this.saveUsers(data.users);
+          const mergedMap = new Map<string, StudentUser>();
+          [...data.users, ...supaUsers].forEach((u) => {
+            if (!mergedMap.has(u.phone)) mergedMap.set(u.phone, u);
+          });
+          const mergedUsers = Array.from(mergedMap.values());
+          this.saveUsers(mergedUsers);
           if (Array.isArray(data.requests)) {
             this.saveAccessRequests(data.requests);
           }
@@ -713,34 +791,43 @@ export const authStorage = {
           }
           return {
             success: true,
-            users: data.users,
+            users: mergedUsers,
             requests: data.requests || [],
             ownerPassword: data.ownerPassword,
-            stats: data.stats,
+            stats: {
+              totalUsers: mergedUsers.length,
+              activatedUsers: mergedUsers.filter(u => u.isActivated).length,
+              pendingRequests: (data.requests || []).filter((r: any) => r.status === 'pending').length
+            },
             dbConnected: true
           };
         }
       } else if (response.status === 401) {
         return {
           success: false,
-          users: this.getUsers(),
+          users: supaUsers.length > 0 ? supaUsers : this.getUsers(),
           requests: this.getAccessRequests(),
           ownerPassword: this.getOwnerPassword(),
-          dbConnected: true,
-          error: 'كلمة سر المالك غير مصرح بها. يرجى إعادة تسجيل الدخول كمالك.'
+          dbConnected: isSupabaseConfigured,
+          error: 'كلمة سر المالك غير مصرح بها.'
         };
       }
     } catch (e: any) {
-      console.warn('Failed to fetch owner data from Neon DB:', e);
+      console.warn('Failed to fetch owner data from /api/owner:', e);
     }
 
-    // Fallback to local storage
+    const mergedLocalMap = new Map<string, StudentUser>();
+    [...supaUsers, ...this.getUsers()].forEach((u) => {
+      if (!mergedLocalMap.has(u.phone)) mergedLocalMap.set(u.phone, u);
+    });
+    const combinedUsers = Array.from(mergedLocalMap.values());
+
     return {
-      success: false,
-      users: this.getUsers(),
+      success: supaUsers.length > 0,
+      users: combinedUsers,
       requests: this.getAccessRequests(),
       ownerPassword: this.getOwnerPassword(),
-      dbConnected: false
+      dbConnected: isSupabaseConfigured
     };
   },
 
@@ -755,9 +842,13 @@ export const authStorage = {
       });
       const data = await response.json();
       if (response.ok && data.success) {
-        // Also update local storage
-        this.activateUserByPhone(cleanPhone);
-        return { success: true, message: data.message, user: data.user };
+        // Also update local storage and Supabase profiles
+        const localRes = this.activateUserByPhone(cleanPhone);
+        const targetUser = data.user || localRes.user;
+        if (isSupabaseConfigured && targetUser) {
+          await supabasePlatformService.upsertProfile(targetUser, 'active');
+        }
+        return { success: true, message: data.message, user: targetUser };
       }
       if (data.message || data.error) {
         return { success: false, message: data.message || data.error };
@@ -766,7 +857,11 @@ export const authStorage = {
       console.warn('Could not activate on Neon DB, updating local storage:', e);
     }
 
-    return this.activateUserByPhone(cleanPhone);
+    const fallbackRes = this.activateUserByPhone(cleanPhone);
+    if (isSupabaseConfigured && fallbackRes.user) {
+      await supabasePlatformService.upsertProfile(fallbackRes.user, 'active');
+    }
+    return fallbackRes;
   },
 
   // Owner rejects request in Neon DB
@@ -800,13 +895,22 @@ export const authStorage = {
       const data = await response.json();
       if (response.ok && data.success) {
         this.toggleUserActivation(userId);
+        const updatedUser = this.getUsers().find(u => u.id === userId);
+        if (isSupabaseConfigured && updatedUser) {
+          await supabasePlatformService.upsertProfile(updatedUser, data.isActivated ? 'active' : 'pending');
+        }
         return { success: true, isActivated: data.isActivated };
       }
     } catch (e) {
       console.warn('Could not toggle on Neon DB, updating local storage:', e);
     }
 
-    return this.toggleUserActivation(userId);
+    const localToggle = this.toggleUserActivation(userId);
+    const updatedUser = this.getUsers().find(u => u.id === userId);
+    if (isSupabaseConfigured && updatedUser) {
+      await supabasePlatformService.upsertProfile(updatedUser, localToggle.isActivated ? 'active' : 'pending');
+    }
+    return localToggle;
   },
 
   // Owner creates account directly in Neon DB
@@ -837,11 +941,15 @@ export const authStorage = {
 
       const data = await response.json();
       if (response.ok && data.success) {
-        // Also save to local storage cache
+        // Also save to local storage cache + Supabase profiles
         const localRes = this.createAccountByOwner(payload);
+        const finalUser = data.user || localRes.user;
+        if (isSupabaseConfigured && finalUser) {
+          await supabasePlatformService.upsertProfile(finalUser, 'active');
+        }
         return {
           success: true,
-          user: data.user || localRes.user,
+          user: finalUser,
           plainPassword: data.plainPassword || localRes.plainPassword,
           expiresAtText: data.expiresAtText || localRes.expiresAtText,
           message: data.message || localRes.message,
@@ -853,6 +961,13 @@ export const authStorage = {
     }
 
     const localRes = this.createAccountByOwner(payload);
+    if (isSupabaseConfigured && localRes.user) {
+      const synced = await supabasePlatformService.upsertProfile(localRes.user, 'active');
+      return {
+        ...localRes,
+        dbConnected: synced
+      };
+    }
     return {
       ...localRes,
       dbConnected: false
@@ -972,12 +1087,15 @@ export const authStorage = {
         }
       }
       this.saveUsers(users);
+      if (isSupabaseConfigured) {
+        await supabasePlatformService.upsertProfile(users[idx], users[idx].isActivated ? 'active' : 'pending');
+      }
       return {
         success: true,
         user: users[idx],
         plainPassword: payload.newPassword,
         expiresAtText: users[idx].expiresAt,
-        message: 'تم تحديث بيانات الحساب محلياً'
+        message: 'تم تحديث بيانات الحساب'
       };
     }
 
@@ -1197,14 +1315,81 @@ export const authStorage = {
     return { success: false, message: 'كلمة السر غير صحيحة' };
   },
 
+  async activateAndRegisterStudentAsync(payload: {
+    name: string;
+    phone: string;
+    password: string;
+    activationCode: string;
+    university?: string;
+    academicYear?: AcademicYear;
+  }): Promise<{ success: boolean; user?: StudentUser; message: string }> {
+    const { name, phone, password, activationCode, university, academicYear } = payload;
+    const cleanPhone = phone.trim();
+    const cleanName = name.trim();
+    const cleanPass = password.trim();
+    const cleanCode = activationCode.trim();
+
+    if (!cleanName || !cleanPhone || !cleanPass || !cleanCode) {
+      return { success: false, message: 'يرجى ملء جميع البيانات: الاسم، رقم الهاتف، كلمة السر، وكود التفعيل' };
+    }
+
+    const verification = await supabasePlatformService.verifyAndConsumeActivationCode(cleanCode, cleanPhone);
+    if (!verification.valid) {
+      return { success: false, message: verification.message };
+    }
+
+    const users = this.getUsers();
+    const existingIndex = users.findIndex(u => u.phone === cleanPhone);
+
+    let newUser: StudentUser;
+    if (existingIndex !== -1) {
+      users[existingIndex].name = cleanName;
+      users[existingIndex].password = cleanPass;
+      users[existingIndex].university = university || users[existingIndex].university || 'جامعة صنعاء';
+      users[existingIndex].academicYear = academicYear || users[existingIndex].academicYear || 1;
+      users[existingIndex].isActivated = true;
+      users[existingIndex].isAcademySubscriber = true;
+      newUser = users[existingIndex];
+    } else {
+      newUser = {
+        id: `usr_${Date.now()}`,
+        name: cleanName,
+        phone: cleanPhone,
+        password: cleanPass,
+        university: university || 'جامعة صنعاء',
+        academicYear: academicYear || 1,
+        isAcademySubscriber: true,
+        isActivated: true,
+        registeredAt: new Date().toISOString().split('T')[0],
+        role: 'student'
+      };
+      users.push(newUser);
+    }
+
+    this.saveUsers(users);
+    markActivationCodeAsUsed(verification.normalizedCode);
+    this.setCurrentUser(newUser);
+
+    if (isSupabaseConfigured) {
+      await supabasePlatformService.upsertProfile(newUser, 'active');
+    }
+
+    return {
+      success: true,
+      user: newUser,
+      message: 'تم تفعيل حسابك بنجاح باستخدام كود التفعيل! مرحباً بك في المختبرات والمعامل الذكيه.'
+    };
+  },
+
   activateAndRegisterStudent(payload: {
     name: string;
     phone: string;
     password: string;
     activationCode: string;
     university?: string;
+    academicYear?: AcademicYear;
   }): { success: boolean; user?: StudentUser; message: string } {
-    const { name, phone, password, activationCode, university } = payload;
+    const { name, phone, password, activationCode, university, academicYear } = payload;
     const cleanPhone = phone.trim();
     const cleanName = name.trim();
     const cleanPass = password.trim();
@@ -1226,6 +1411,8 @@ export const authStorage = {
     if (existingIndex !== -1) {
       users[existingIndex].name = cleanName;
       users[existingIndex].password = cleanPass;
+      users[existingIndex].university = university || users[existingIndex].university || 'جامعة صنعاء';
+      users[existingIndex].academicYear = academicYear || users[existingIndex].academicYear || 1;
       users[existingIndex].isActivated = true;
       users[existingIndex].isAcademySubscriber = true;
       newUser = users[existingIndex];
@@ -1236,7 +1423,7 @@ export const authStorage = {
         phone: cleanPhone,
         password: cleanPass,
         university: university || 'جامعة صنعاء',
-        academicYear: 1,
+        academicYear: academicYear || 1,
         isAcademySubscriber: true,
         isActivated: true,
         registeredAt: new Date().toISOString().split('T')[0],
@@ -1248,6 +1435,10 @@ export const authStorage = {
     this.saveUsers(users);
     markActivationCodeAsUsed(cleanCode);
     this.setCurrentUser(newUser);
+
+    if (isSupabaseConfigured) {
+      supabasePlatformService.upsertProfile(newUser, 'active').catch(() => {});
+    }
 
     return {
       success: true,

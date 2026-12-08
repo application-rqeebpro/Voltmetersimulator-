@@ -6,13 +6,13 @@ const THEME_STORAGE_KEY = 'mechatronics_theme';
 const THEME_EVENT = 'mechatronics-theme-change';
 
 export function getSavedTheme(): AppTheme {
-  if (typeof window === 'undefined') return 'light';
+  if (typeof window === 'undefined') return 'dark';
   try {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === 'dark') return 'dark';
-    return 'light';
+    if (saved === 'light') return 'light';
+    return 'dark';
   } catch {
-    return 'light';
+    return 'dark';
   }
 }
 

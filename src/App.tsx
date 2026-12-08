@@ -32,7 +32,9 @@ import { StudentAuthModal } from './components/StudentAuthModal';
 import { OwnerPortalPage } from './components/OwnerPortalPage';
 import { LandingLoginPage, WhatsAppIcon } from './components/LandingLoginPage';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { StudentDashboard, LabTabId } from './components/StudentDashboard';
 import { authStorage } from './services/authStorage';
+import { supabasePlatformService } from './services/supabasePlatformService';
 import { isAdminPortalContext } from './utils/portalRouting';
 
 import { 
@@ -90,10 +92,8 @@ function StudentLabApp() {
   const [selectedUniv, setSelectedUniv] = useState<UniversityInfo>(YEMENI_UNIVERSITIES[0]);
   const [selectedYear, setSelectedYear] = useState<AcademicYear | 'all'>('all');
 
-  // Active Main Navigation Tab
-  const [activeTab, setActiveTab] = useState<
-    'curriculum' | 'circuit_wizard' | 'workbench' | 'voltmeter' | 'pid' | 'robotics' | 'plc' | 'pneumatics' | 'arduino' | 'calculators'
-  >('circuit_wizard');
+  // Active Main Navigation Tab (Defaults to Student Dashboard)
+  const [activeTab, setActiveTab] = useState<LabTabId>('dashboard');
 
   // Currently Selected Experiment
   const [currentExp, setCurrentExp] = useState<Experiment>(EXPERIMENTS_CATALOG[0]);
@@ -195,6 +195,10 @@ function StudentLabApp() {
   };
 
   const handleCompleteExperiment = () => {
+    const studentKey = currentUser?.id || 'guest_trial_student';
+    supabasePlatformService
+      .recordLabCompletion(studentKey, currentExp?.id || activeTab, currentUser?.phone)
+      .catch(() => {});
     confetti({
       particleCount: 80,
       spread: 70,
@@ -500,6 +504,7 @@ function StudentLabApp() {
                     </div>
                     <div className="grid grid-cols-2 gap-1 px-1">
                       {[
+                        { id: 'dashboard', label: '🏠 لوحة الطالب والمكتبة' },
                         { id: 'circuit_wizard', label: '🔬 المختبر الواقعي' },
                         { id: 'workbench', label: '⚡ لوحة التجارب' },
                         { id: 'voltmeter', label: '📟 الفولتميتر والأوميتر' },
@@ -718,6 +723,18 @@ function StudentLabApp() {
       <div className="bg-white/90 dark:bg-[#070e1e]/90 border-b border-slate-200 dark:border-[#00d2ff]/20 px-2 sm:px-4 sticky top-[57px] sm:top-[61px] z-30 backdrop-blur-md transition-colors">
         <div className="max-w-7xl mx-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 text-xs">
           <button
+            onClick={() => setActiveTab('dashboard')}
+            className={`px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+              activeTab === 'dashboard'
+                ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white shadow-md shadow-[#0088ff]/25 ring-1 ring-[#00d2ff]'
+                : 'text-blue-700 dark:text-[#00d2ff] hover:text-blue-900 dark:hover:text-white hover:bg-blue-50 dark:hover:bg-[#0e2554]'
+            }`}
+          >
+            <Layers className="w-4 h-4 text-[#f59e0b]" />
+            <span>🏠 لوحة الطالب والمكتبة</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('circuit_wizard')}
             className={`px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
               activeTab === 'circuit_wizard'
@@ -840,8 +857,39 @@ function StudentLabApp() {
         </div>
       </div>
 
-      {/* Main Content Area */}
+      {/* Main Content Area with Strict Subscription / Trial Protection */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-1.5 sm:p-4 space-y-4 sm:space-y-6">
+        {!authStorage.canAccessProtectedContent(currentUser, trialStatus, isGuestPreview) ? (
+          <div className="glass-panel rounded-3xl p-8 max-w-xl mx-auto my-8 text-center space-y-4">
+            <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center mx-auto text-amber-500">
+              <KeyRound className="w-8 h-8" />
+            </div>
+            <h2 className="text-xl font-black text-slate-900 dark:text-white">
+              المحتوى محمي للمشتركين فقط
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              لا يمكن عرض المختبرات أو المكتبة والمراجع إلا لحساب مشترك ومفعّل، أو ضمن فترة التجربة المجانية النشطة لمدة 24 ساعة.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-2">
+              <button
+                type="button"
+                onClick={() => setShowStudentAuthModal(true)}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white text-xs font-black shadow-lg"
+              >
+                إدخال كود التفعيل الآن
+              </button>
+              <a
+                href="https://wa.me/967785500075"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-5 py-2.5 rounded-xl bg-[#25D366] text-[#040915] text-xs font-black"
+              >
+                طلب كود عبر واتساب (785500075)
+              </a>
+            </div>
+          </div>
+        ) : (
+          <>
         {/* Floating/Docked Instruments Drawer if enabled */}
         {(showOscilloscope || showMultimeter || showPowerSupply) && (
           <div className="bg-white/95 dark:bg-[#0a1329]/95 border-2 border-blue-200 dark:border-[#00d2ff]/40 rounded-3xl p-4 shadow-xl flex flex-col gap-4 backdrop-blur-md">
@@ -898,6 +946,16 @@ function StudentLabApp() {
               )}
             </div>
           </div>
+        )}
+
+        {/* Tab 0: Student Dashboard (Stats + Labs + Library) */}
+        {activeTab === 'dashboard' && (
+          <StudentDashboard
+            currentUser={currentUser}
+            trialStatus={trialStatus}
+            onEnterLab={(tabId) => setActiveTab(tabId)}
+            onOpenActivationModal={() => setShowStudentAuthModal(true)}
+          />
         )}
 
         {/* Tab 1: Curriculum Experiments Catalog */}
@@ -1073,6 +1131,8 @@ function StudentLabApp() {
 
         {/* Tab 8: Science Engineering Calculations Suite */}
         {activeTab === 'calculators' && <ScienceCalculators />}
+          </>
+        )}
       </main>
 
       {/* AI Lab Advisor Modal */}
