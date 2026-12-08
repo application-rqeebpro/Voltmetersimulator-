@@ -26,6 +26,7 @@ import { AcademicYear, StudentUser } from '../types/mechatronics';
 import { YEMENI_UNIVERSITIES } from '../data/curriculumData';
 import { useAppTheme } from '../services/themeStorage';
 import { PlatformFooter } from './PlatformFooter';
+import { PreLoginServicesShowcase } from './PreLoginServicesShowcase';
 
 interface LandingLoginPageProps {
   onSuccessLogin: (user: StudentUser) => void;
@@ -437,6 +438,19 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
           </div>
 
         </div>
+
+        {/* Interactive Square Services Showcase (Pre-Login & Registration Overview) */}
+        <PreLoginServicesShowcase
+          onStartFreeTrial={() => {
+            authStorage.startTrial();
+            if (onStartTrial) onStartTrial();
+            else onGuestAccess();
+          }}
+          onGoToRegister={() => {
+            setActiveTab('activate');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
 
       </main>
 

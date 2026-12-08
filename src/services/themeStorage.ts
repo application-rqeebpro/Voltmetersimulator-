@@ -2,17 +2,17 @@ import { useEffect, useState, useCallback } from 'react';
 
 export type AppTheme = 'light' | 'dark';
 
-const THEME_STORAGE_KEY = 'mechatronics_theme';
+const THEME_STORAGE_KEY = 'mechatronics_theme_v2';
 const THEME_EVENT = 'mechatronics-theme-change';
 
 export function getSavedTheme(): AppTheme {
-  if (typeof window === 'undefined') return 'dark';
+  if (typeof window === 'undefined') return 'light';
   try {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === 'light') return 'light';
-    return 'dark';
+    if (saved === 'dark') return 'dark';
+    return 'light';
   } catch {
-    return 'dark';
+    return 'light';
   }
 }
 
