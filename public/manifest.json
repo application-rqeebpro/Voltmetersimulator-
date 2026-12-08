@@ -1,16 +1,22 @@
 {
   "id": "/",
-  "name": "المعلم الإفتراضي لهندسة الميكاترونكس",
-  "short_name": "المعلم الإفتراضي",
-  "description": "منصة المحاكاة الأولى لمهندسي الميكاترونكس في اليمن — مختبر محاكاة هندسي شامل متكامل في جيبك.",
+  "name": "المختبرات والمعامل الذكيه في اليمن",
+  "short_name": "المختبرات والمعامل الذكيه",
+  "description": "منصة المختبرات والمعامل الذكيه في اليمن — منصة المحاكاة الأولى لمهندسي الميكاترونكس في اليمن.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "theme_color": "#040915",
-  "background_color": "#040915",
+  "theme_color": "#f4f7fb",
+  "background_color": "#f4f7fb",
   "categories": ["education", "engineering", "utilities"],
   "icons": [
+    {
+      "src": "/assets/aistudio/file_000000000d48821188133d620fdf63d2_8465ede0.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/pwa-192x192.png",
       "sizes": "192x192",
@@ -28,12 +34,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
-    },
-    {
-      "src": "/logo.png",
-      "sizes": "1024x1024",
-      "type": "image/png",
-      "purpose": "any"
     }
   ]
 }

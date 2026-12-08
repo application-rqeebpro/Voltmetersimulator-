@@ -177,29 +177,29 @@ export const ArduinoSimulator: React.FC = () => {
   }, [serialLogs]);
 
   return (
-    <div className="bg-slate-900 border border-slate-700/80 rounded-2xl p-5 shadow-2xl flex flex-col gap-5 text-slate-100 font-sans">
+    <div className="bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700/80 rounded-2xl p-5 shadow-xl flex flex-col gap-5 text-slate-900 dark:text-slate-100 font-sans">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-800 pb-3 gap-3">
+      <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 gap-3">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-teal-500/10 text-teal-400 border border-teal-500/30">
+          <div className="p-2.5 rounded-xl bg-teal-50 dark:bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-200 dark:border-teal-500/30">
             <Cpu className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-100">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
               محاكي ميكروكنترولر الأردوينو (Arduino Uno Microcontroller Simulator)
             </h3>
-            <span className="text-xs text-teal-400 font-mono">
+            <span className="text-xs text-teal-700 dark:text-teal-400 font-mono">
               ATmega328P • C++ / Wiring Firmware Compiler & Serial Monitor
             </span>
           </div>
         </div>
 
         {/* Sketch Selector */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <select
             value={selectedSketchId}
             onChange={(e) => handleSelectSketch(e.target.value)}
-            className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-200 font-semibold focus:outline-none focus:border-teal-500"
+            className="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 font-semibold focus:outline-none focus:border-teal-500"
           >
             {DEFAULT_SKETCHES.map(s => (
               <option key={s.id} value={s.id}>{s.name}</option>
@@ -211,8 +211,8 @@ export const ArduinoSimulator: React.FC = () => {
             disabled={isCompiling}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
               isCompiling
-                ? 'bg-slate-800 text-slate-500'
-                : 'bg-teal-600 hover:bg-teal-500 text-white shadow-lg shadow-teal-900/40'
+                ? 'bg-slate-200 dark:bg-slate-800 text-slate-500'
+                : 'bg-teal-600 hover:bg-teal-500 text-white shadow-md shadow-teal-500/20 dark:shadow-teal-900/40'
             }`}
           >
             <Play className="w-3.5 h-3.5" />
@@ -224,10 +224,10 @@ export const ArduinoSimulator: React.FC = () => {
       {/* Main Grid: Code Editor + Physical Board + Serial Monitor */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Code Editor */}
-        <div className="lg:col-span-6 bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col gap-2">
-          <div className="flex justify-between items-center text-xs border-b border-slate-800 pb-2">
-            <span className="font-bold text-slate-300 flex items-center gap-1.5 font-sans">
-              <Code2 className="w-4 h-4 text-teal-400" />
+        <div className="lg:col-span-6 bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col gap-2">
+          <div className="flex justify-between items-center text-xs border-b border-slate-200 dark:border-slate-800 pb-2">
+            <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 font-sans">
+              <Code2 className="w-4 h-4 text-teal-600 dark:text-teal-400" />
               محرر كود C++ التفاعلي (Interactive Firmware Editor)
             </span>
             <span className="font-mono text-slate-500 text-[11px]">sketch.ino</span>
@@ -236,7 +236,8 @@ export const ArduinoSimulator: React.FC = () => {
           <textarea
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="w-full h-80 bg-slate-900 text-emerald-300 font-mono text-xs p-3 rounded-lg border border-slate-800 resize-none focus:outline-none focus:border-teal-500 leading-relaxed"
+            dir="ltr"
+            className="w-full h-80 bg-slate-900 text-emerald-300 font-mono text-xs p-3 rounded-lg border border-slate-300 dark:border-slate-800 resize-none focus:outline-none focus:border-teal-500 leading-relaxed"
             spellCheck={false}
           />
         </div>
@@ -244,7 +245,7 @@ export const ArduinoSimulator: React.FC = () => {
         {/* Board Visualizer & Telemetry */}
         <div className="lg:col-span-6 flex flex-col gap-4">
           {/* Arduino Board Physical Rendering */}
-          <div className="bg-teal-950/70 p-4 rounded-xl border-2 border-teal-700/80 shadow-2xl relative flex flex-col justify-between gap-3 text-white">
+          <div className="bg-teal-900 dark:bg-teal-950/70 p-4 rounded-xl border-2 border-teal-700/80 shadow-xl relative flex flex-col justify-between gap-3 text-white">
             <div className="flex justify-between items-start">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-10 bg-slate-400 border border-slate-300 rounded-t shadow-inner flex items-center justify-center text-slate-900 text-[10px] font-bold">
@@ -298,15 +299,15 @@ export const ArduinoSimulator: React.FC = () => {
           </div>
 
           {/* Serial Monitor Console */}
-          <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 flex flex-col gap-2 flex-1">
-            <div className="flex justify-between items-center text-xs border-b border-slate-800 pb-1.5">
-              <span className="font-bold text-slate-300 flex items-center gap-1.5">
-                <Terminal className="w-4 h-4 text-emerald-400" />
+          <div className="bg-slate-50 dark:bg-slate-950 p-3 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col gap-2 flex-1">
+            <div className="flex justify-between items-center text-xs border-b border-slate-200 dark:border-slate-800 pb-1.5">
+              <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <Terminal className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 شاشة الاتصال التسلسلي (Serial Monitor @ 9600 Baud)
               </span>
               <button
                 onClick={() => setSerialLogs([])}
-                className="text-[10px] text-slate-500 hover:text-slate-300"
+                className="text-[10px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 font-semibold"
               >
                 مسح الشاشة (Clear)
               </button>
@@ -314,7 +315,8 @@ export const ArduinoSimulator: React.FC = () => {
 
             <div
               ref={terminalRef}
-              className="h-36 bg-black p-2.5 rounded-lg border border-slate-800 font-mono text-[11px] text-emerald-400 overflow-y-auto space-y-1 shadow-inner"
+              dir="ltr"
+              className="h-36 bg-black p-2.5 rounded-lg border border-slate-300 dark:border-slate-800 font-mono text-[11px] text-emerald-400 overflow-y-auto space-y-1 shadow-inner text-left"
             >
               {serialLogs.map((log, index) => (
                 <div key={index}>{log}</div>

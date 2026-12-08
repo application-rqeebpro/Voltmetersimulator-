@@ -362,21 +362,21 @@ export const VoltmeterSimulator: React.FC = () => {
   const needleAngle = -60 + normalizedFraction * 120;
 
   return (
-    <div className="w-full max-w-6xl mx-auto bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl text-slate-100 font-sans select-none" dir="rtl">
+    <div className="w-full max-w-6xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-xl dark:shadow-2xl text-slate-900 dark:text-slate-100 font-sans select-none" dir="rtl">
       {/* Simulator Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-800 pb-4 gap-3">
+      <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4 gap-3">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-2xl shadow-inner">
+          <div className="p-3 bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-500/30 rounded-2xl shadow-inner">
             <Gauge className="w-7 h-7" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-black text-white">محاكي الفولتميتر والقياسات الكهربائية (Voltmeter Lab)</h2>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              <h2 className="text-lg font-black text-slate-900 dark:text-white">محاكي الفولتميتر والقياسات الكهربائية (Voltmeter Lab)</h2>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40">
                 PRO RMS 600V
               </span>
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               محاكاة تفاعلية لفولتميتر دقيق مع مجسات متحركة حرة وقراءات حية لفرق الجهد وهبوط الجهد والتيار.
             </p>
           </div>
@@ -389,18 +389,18 @@ export const VoltmeterSimulator: React.FC = () => {
               playTone(2000, 0.05);
               setSoundEnabled(!soundEnabled);
             }}
-            className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition text-xs flex items-center gap-1.5"
+            className="p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl transition text-xs flex items-center gap-1.5 border border-slate-200 dark:border-slate-700"
             title="تفعيل أو كتم الصوت"
           >
-            {soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-400" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
+            {soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
             <span className="text-[11px] font-semibold">{soundEnabled ? 'صوت مفعّل' : 'صامت'}</span>
           </button>
 
-          <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
+          <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
             <button
               onClick={() => setMeterType('digital')}
               className={`px-3 py-1.5 rounded-lg font-bold transition ${
-                meterType === 'digital' ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
+                meterType === 'digital' ? 'bg-amber-500 text-white dark:text-slate-950 shadow' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               شاشة رقمية (Digital LCD)
@@ -408,7 +408,7 @@ export const VoltmeterSimulator: React.FC = () => {
             <button
               onClick={() => setMeterType('analog')}
               className={`px-3 py-1.5 rounded-lg font-bold transition ${
-                meterType === 'analog' ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
+                meterType === 'analog' ? 'bg-amber-500 text-white dark:text-slate-950 shadow' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               مؤشر تناظري (Analog Needle)
@@ -418,16 +418,16 @@ export const VoltmeterSimulator: React.FC = () => {
       </div>
 
       {/* Preset Experiments Bar */}
-      <div className="my-4 bg-slate-950 p-3 rounded-2xl border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="my-4 bg-slate-50 dark:bg-slate-950 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-bold text-amber-400 flex items-center gap-1">
+          <span className="font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1">
             <Sparkles className="w-4 h-4" />
             تجارب قياس جاهزة:
           </span>
           <button
             onClick={() => loadPreset('battery')}
             className={`px-3 py-1.5 rounded-xl font-semibold transition ${
-              activeExperiment === 'battery' ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
+              activeExperiment === 'battery' ? 'bg-amber-500 text-white dark:text-slate-950 font-bold' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
             1. قياس جهد البطارية (9V DC)
@@ -435,7 +435,7 @@ export const VoltmeterSimulator: React.FC = () => {
           <button
             onClick={() => loadPreset('led')}
             className={`px-3 py-1.5 rounded-xl font-semibold transition ${
-              activeExperiment === 'led' ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
+              activeExperiment === 'led' ? 'bg-amber-500 text-white dark:text-slate-950 font-bold' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
             2. هبوط الجهد على اللمبة / الدايود (LED Drop)
@@ -443,7 +443,7 @@ export const VoltmeterSimulator: React.FC = () => {
           <button
             onClick={() => loadPreset('divider')}
             className={`px-3 py-1.5 rounded-xl font-semibold transition ${
-              activeExperiment === 'divider' ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
+              activeExperiment === 'divider' ? 'bg-amber-500 text-white dark:text-slate-950 font-bold' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
             3. مجزئ الجهد (Potentiometer Wiper)
@@ -451,7 +451,7 @@ export const VoltmeterSimulator: React.FC = () => {
           <button
             onClick={() => loadPreset('ac')}
             className={`px-3 py-1.5 rounded-xl font-semibold transition ${
-              activeExperiment === 'ac' ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
+              activeExperiment === 'ac' ? 'bg-amber-500 text-white dark:text-slate-950 font-bold' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
             4. مصدر جهد متناوب (AC RMS)
@@ -459,7 +459,7 @@ export const VoltmeterSimulator: React.FC = () => {
           <button
             onClick={() => loadPreset('resistance')}
             className={`px-3 py-1.5 rounded-xl font-semibold transition flex items-center gap-1 ${
-              activeExperiment === 'resistance' ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-900 text-amber-300 hover:bg-slate-800 border border-amber-500/30'
+              activeExperiment === 'resistance' ? 'bg-amber-500 text-white dark:text-slate-950 font-bold' : 'bg-amber-50 dark:bg-slate-900 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-slate-800 border border-amber-300 dark:border-amber-500/30'
             }`}
           >
             <span>5. قياس المقاومة R1 (أوميتر - طاقة مفصولة 330Ω)</span>
@@ -474,7 +474,7 @@ export const VoltmeterSimulator: React.FC = () => {
               setIsCircuitPowered(!isCircuitPowered);
             }}
             className={`px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition text-xs ${
-              isCircuitPowered ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-950' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+              isCircuitPowered ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-950/30' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-700'
             }`}
           >
             <Power className="w-3.5 h-3.5" />
@@ -484,13 +484,13 @@ export const VoltmeterSimulator: React.FC = () => {
       </div>
 
       {/* Main Interactive Workbench (Canvas with Circuit & Voltmeter) */}
-      <div className="w-full overflow-x-auto rounded-2xl border-2 border-slate-800 shadow-2xl bg-slate-950 no-scrollbar">
+      <div className="w-full overflow-x-auto rounded-2xl border-2 border-slate-300 dark:border-slate-800 shadow-lg dark:shadow-2xl bg-slate-100 dark:bg-slate-950 no-scrollbar">
         <div
           ref={benchRef}
           onPointerMove={handlePointerMove}
           onPointerUp={() => setIsDragging(null)}
           onPointerLeave={() => setIsDragging(null)}
-          className="relative bg-gradient-to-b from-slate-950 via-[#0b1329] to-slate-950 min-w-[780px] w-full h-[520px] overflow-hidden select-none touch-none cursor-default"
+          className="relative bg-gradient-to-b from-slate-200 via-slate-100 to-slate-200 dark:from-slate-950 dark:via-[#0b1329] dark:to-slate-950 min-w-[780px] w-full h-[520px] overflow-hidden select-none touch-none cursor-default"
         >
         {/* Subtle grid lines background */}
         <div className="absolute inset-0 bg-grid-pattern opacity-20 pointer-events-none" />
@@ -965,32 +965,32 @@ export const VoltmeterSimulator: React.FC = () => {
 
       {/* Educational Guide Footer */}
       <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-        <div className="bg-slate-950 p-3.5 rounded-2xl border border-slate-800 space-y-1.5">
-          <span className="font-bold text-amber-400 flex items-center gap-1.5">
+        <div className="bg-slate-50 dark:bg-slate-950 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5">
+          <span className="font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
             <Info className="w-4 h-4" />
             طريقة استخدام المجسات (Probes):
           </span>
-          <p className="text-slate-300 leading-relaxed text-[11px]">
+          <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-[11px]">
             اسحب المجس الأحمر (R +) والمجس الأسود (B -) بيدك أو بالماوس وضعهما على أي نقطة فحص في الدائرة، أو انقر مباشرة على النقاط الدائرية ليتم ربط المجس تلقائياً.
           </p>
         </div>
 
-        <div className="bg-slate-950 p-3.5 rounded-2xl border border-slate-800 space-y-1.5">
-          <span className="font-bold text-emerald-400 flex items-center gap-1.5">
+        <div className="bg-slate-50 dark:bg-slate-950 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5">
+          <span className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
             <Zap className="w-4 h-4" />
             قاعدة التوصيل على التوازي (Parallel):
           </span>
-          <p className="text-slate-300 leading-relaxed text-[11px]">
+          <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-[11px]">
             يقيس الفولتميتر <strong>فرق الجهد الكهربائي</strong> بين نقطتين (V = V1 - V2). لذلك يوصل دائماً بالتوازي مع العنصر المراد قياس هبوط الجهد عليه دون قطع مسار التيار.
           </p>
         </div>
 
-        <div className="bg-slate-950 p-3.5 rounded-2xl border border-slate-800 space-y-1.5">
-          <span className="font-bold text-purple-400 flex items-center gap-1.5">
+        <div className="bg-slate-50 dark:bg-slate-950 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5">
+          <span className="font-bold text-purple-700 dark:text-purple-400 flex items-center gap-1.5">
             <Activity className="w-4 h-4" />
             مفهوم المقاومة الداخلية العالية:
           </span>
-          <p className="text-slate-300 leading-relaxed text-[11px]">
+          <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-[11px]">
             يتميز الفولتميتر بمقاومة داخلية عالية جداً (أكبر من 10 ميجا أوم) حتى لا يسحب تياراً ملموساً من الدائرة أثناء القياس ولا يغير من جهد العقدة الفعلي.
           </p>
         </div>

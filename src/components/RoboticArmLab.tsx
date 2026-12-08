@@ -263,18 +263,18 @@ export const RoboticArmLab: React.FC = () => {
   const torque2 = (payloadMass * g * ((eeX - j2X) / 100)).toFixed(2);
 
   return (
-    <div className="bg-slate-900 border border-slate-700/80 rounded-2xl p-5 shadow-2xl flex flex-col gap-5 text-slate-100 font-sans">
+    <div className="bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700/80 rounded-2xl p-5 shadow-xl flex flex-col gap-5 text-slate-900 dark:text-slate-100 font-sans">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-800 pb-3 gap-3">
+      <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 gap-3">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30">
+          <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30">
             <Bot className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-100">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
               معمل الروبوتات الصناعية والكينماتيكا (3-DOF Industrial Manipulator)
             </h3>
-            <span className="text-xs text-amber-400 font-mono">
+            <span className="text-xs text-amber-700 dark:text-amber-400 font-mono">
               Forward & Inverse Kinematics • Denavit-Hartenberg Parameters
             </span>
           </div>
@@ -286,8 +286,8 @@ export const RoboticArmLab: React.FC = () => {
             disabled={isAutoMoving}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
               isAutoMoving
-                ? 'bg-slate-800 text-slate-500'
-                : 'bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-900/40'
+                ? 'bg-slate-200 dark:bg-slate-800 text-slate-500'
+                : 'bg-amber-600 hover:bg-amber-500 text-white shadow-md shadow-amber-500/20 dark:shadow-amber-900/40'
             }`}
           >
             <Play className="w-3.5 h-3.5" />
@@ -302,7 +302,7 @@ export const RoboticArmLab: React.FC = () => {
               setGripperOpen(true);
               setPickedItem(false);
             }}
-            className="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-300 text-xs flex items-center gap-1 transition"
+            className="p-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-transparent rounded-xl text-slate-700 dark:text-slate-300 text-xs flex items-center gap-1 transition"
             title="العودة لموضع الصفر (Home Position)"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -315,17 +315,17 @@ export const RoboticArmLab: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Canvas Simulation View */}
         <div className="lg:col-span-2 flex flex-col gap-2">
-          <div className="flex justify-between items-center text-xs">
-            <span className="font-semibold text-slate-300 flex items-center gap-1.5">
-              <Crosshair className="w-4 h-4 text-cyan-400" />
+          <div className="flex justify-between items-center text-xs gap-2 flex-wrap">
+            <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+              <Crosshair className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
               انقر في أي مكان داخل فضاء العمل لحل الكينماتيكا المعكوسة (Inverse Kinematics) فورياً
             </span>
-            <span className="font-mono text-cyan-400 text-[11px]">
+            <span className="font-mono text-cyan-700 dark:text-cyan-400 text-[11px] font-bold">
               End-Effector: X={(eeX - baseX).toFixed(1)}cm, Y={(-(eeY - baseY)).toFixed(1)}cm
             </span>
           </div>
 
-          <div className="rounded-xl overflow-hidden border-2 border-slate-800 shadow-inner bg-black cursor-crosshair">
+          <div className="rounded-xl overflow-hidden border-2 border-slate-300 dark:border-slate-800 shadow-inner bg-black cursor-crosshair">
             <canvas
               ref={canvasRef}
               width={600}
@@ -337,45 +337,45 @@ export const RoboticArmLab: React.FC = () => {
         </div>
 
         {/* DH Table & Real-time Joint Dynamics */}
-        <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col justify-between gap-3 text-xs">
+        <div className="bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-3 text-xs">
           <div>
-            <div className="flex items-center gap-1.5 font-bold text-slate-200 border-b border-slate-800 pb-2 mb-2">
-              <Layers className="w-4 h-4 text-amber-400" />
+            <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-800 pb-2 mb-2">
+              <Layers className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               جدول معامِلات دينافيت-هارتنبرغ (DH Parameters)
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-center font-mono text-[11px] border border-slate-800">
-                <thead className="bg-slate-900 text-amber-400">
+              <table className="w-full text-center font-mono text-[11px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-transparent">
+                <thead className="bg-slate-100 dark:bg-slate-900 text-amber-700 dark:text-amber-400">
                   <tr>
-                    <th className="p-1.5 border border-slate-800">المفصل i</th>
-                    <th className="p-1.5 border border-slate-800">θ_i</th>
-                    <th className="p-1.5 border border-slate-800">d_i (cm)</th>
-                    <th className="p-1.5 border border-slate-800">a_i (cm)</th>
-                    <th className="p-1.5 border border-slate-800">α_i</th>
+                    <th className="p-1.5 border border-slate-200 dark:border-slate-800">المفصل i</th>
+                    <th className="p-1.5 border border-slate-200 dark:border-slate-800">θ_i</th>
+                    <th className="p-1.5 border border-slate-200 dark:border-slate-800">d_i (cm)</th>
+                    <th className="p-1.5 border border-slate-200 dark:border-slate-800">a_i (cm)</th>
+                    <th className="p-1.5 border border-slate-200 dark:border-slate-800">α_i</th>
                   </tr>
                 </thead>
-                <tbody className="text-slate-300">
+                <tbody className="text-slate-700 dark:text-slate-300">
                   <tr>
-                    <td className="p-1 border border-slate-800 font-bold">1 (كتف)</td>
-                    <td className="p-1 border border-slate-800 text-amber-300">{theta1}°</td>
-                    <td className="p-1 border border-slate-800">0</td>
-                    <td className="p-1 border border-slate-800">{L1 / 10}</td>
-                    <td className="p-1 border border-slate-800">0°</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800 font-bold">1 (كتف)</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800 text-amber-700 dark:text-amber-300 font-bold">{theta1}°</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800">0</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800">{L1 / 10}</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800">0°</td>
                   </tr>
                   <tr>
-                    <td className="p-1 border border-slate-800 font-bold">2 (كوع)</td>
-                    <td className="p-1 border border-slate-800 text-amber-300">{theta2}°</td>
-                    <td className="p-1 border border-slate-800">0</td>
-                    <td className="p-1 border border-slate-800">{L2 / 10}</td>
-                    <td className="p-1 border border-slate-800">0°</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800 font-bold">2 (كوع)</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800 text-amber-700 dark:text-amber-300 font-bold">{theta2}°</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800">0</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800">{L2 / 10}</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800">0°</td>
                   </tr>
                   <tr>
-                    <td className="p-1 border border-slate-800 font-bold">3 (معصم)</td>
-                    <td className="p-1 border border-slate-800 text-amber-300">{theta3}°</td>
-                    <td className="p-1 border border-slate-800">0</td>
-                    <td className="p-1 border border-slate-800">{L3 / 10}</td>
-                    <td className="p-1 border border-slate-800">0°</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800 font-bold">3 (معصم)</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800 text-amber-700 dark:text-amber-300 font-bold">{theta3}°</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800">0</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800">{L3 / 10}</td>
+                    <td className="p-1 border border-slate-200 dark:border-slate-800">0°</td>
                   </tr>
                 </tbody>
               </table>
@@ -383,15 +383,15 @@ export const RoboticArmLab: React.FC = () => {
           </div>
 
           {/* Joint Torques Calculation */}
-          <div className="bg-slate-900/90 p-3 rounded-lg border border-slate-800 space-y-1.5">
-            <span className="font-bold text-slate-300 text-[11px] block">العزم المطلوب على المفاصل (Static Joint Torques):</span>
-            <div className="flex justify-between text-slate-400 font-mono">
+          <div className="bg-white dark:bg-slate-900/90 p-3 rounded-lg border border-slate-200 dark:border-slate-800 space-y-1.5 shadow-sm">
+            <span className="font-bold text-slate-700 dark:text-slate-300 text-[11px] block">العزم المطلوب على المفاصل (Static Joint Torques):</span>
+            <div className="flex justify-between text-slate-600 dark:text-slate-400 font-mono">
               <span>عزم محرك الكتف (Joint 1):</span>
-              <span className="text-amber-400 font-bold">{torque1} N·m</span>
+              <span className="text-amber-700 dark:text-amber-400 font-bold">{torque1} N·m</span>
             </div>
-            <div className="flex justify-between text-slate-400 font-mono">
+            <div className="flex justify-between text-slate-600 dark:text-slate-400 font-mono">
               <span>عزم محرك الكوع (Joint 2):</span>
-              <span className="text-amber-400 font-bold">{torque2} N·m</span>
+              <span className="text-amber-700 dark:text-amber-400 font-bold">{torque2} N·m</span>
             </div>
           </div>
 
@@ -400,7 +400,7 @@ export const RoboticArmLab: React.FC = () => {
             onClick={() => setGripperOpen(!gripperOpen)}
             className={`w-full py-2 rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition ${
               gripperOpen
-                ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                ? 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-transparent shadow-xs'
                 : 'bg-emerald-600 text-white shadow-md'
             }`}
           >
@@ -411,11 +411,11 @@ export const RoboticArmLab: React.FC = () => {
       </div>
 
       {/* Joint Angle Sliders */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
         <div>
-          <div className="flex justify-between items-center text-slate-300 mb-1">
-            <span className="font-bold text-amber-400">زاوية مفصل الكتف (Joint 1 θ1):</span>
-            <span className="font-mono text-amber-300 font-bold">{theta1}°</span>
+          <div className="flex justify-between items-center text-slate-700 dark:text-slate-300 mb-1">
+            <span className="font-bold text-amber-700 dark:text-amber-400">زاوية مفصل الكتف (Joint 1 θ1):</span>
+            <span className="font-mono text-amber-800 dark:text-amber-300 font-bold">{theta1}°</span>
           </div>
           <input
             type="range"
@@ -423,14 +423,14 @@ export const RoboticArmLab: React.FC = () => {
             max="120"
             value={theta1}
             onChange={(e) => setTheta1(parseInt(e.target.value))}
-            className="w-full accent-amber-400 h-2 bg-slate-800 rounded cursor-pointer"
+            className="w-full accent-amber-500 h-2 bg-slate-200 dark:bg-slate-800 rounded cursor-pointer"
           />
         </div>
 
         <div>
-          <div className="flex justify-between items-center text-slate-300 mb-1">
-            <span className="font-bold text-yellow-400">زاوية مفصل الكوع (Joint 2 θ2):</span>
-            <span className="font-mono text-yellow-300 font-bold">{theta2}°</span>
+          <div className="flex justify-between items-center text-slate-700 dark:text-slate-300 mb-1">
+            <span className="font-bold text-yellow-700 dark:text-yellow-400">زاوية مفصل الكوع (Joint 2 θ2):</span>
+            <span className="font-mono text-yellow-800 dark:text-yellow-300 font-bold">{theta2}°</span>
           </div>
           <input
             type="range"
@@ -438,14 +438,14 @@ export const RoboticArmLab: React.FC = () => {
             max="90"
             value={theta2}
             onChange={(e) => setTheta2(parseInt(e.target.value))}
-            className="w-full accent-yellow-400 h-2 bg-slate-800 rounded cursor-pointer"
+            className="w-full accent-yellow-500 h-2 bg-slate-200 dark:bg-slate-800 rounded cursor-pointer"
           />
         </div>
 
         <div>
-          <div className="flex justify-between items-center text-slate-300 mb-1">
-            <span className="font-bold text-cyan-400">زاوية مفصل المعصم (Joint 3 θ3):</span>
-            <span className="font-mono text-cyan-300 font-bold">{theta3}°</span>
+          <div className="flex justify-between items-center text-slate-700 dark:text-slate-300 mb-1">
+            <span className="font-bold text-cyan-700 dark:text-cyan-400">زاوية مفصل المعصم (Joint 3 θ3):</span>
+            <span className="font-mono text-cyan-800 dark:text-cyan-300 font-bold">{theta3}°</span>
           </div>
           <input
             type="range"
@@ -453,7 +453,7 @@ export const RoboticArmLab: React.FC = () => {
             max="90"
             value={theta3}
             onChange={(e) => setTheta3(parseInt(e.target.value))}
-            className="w-full accent-cyan-400 h-2 bg-slate-800 rounded cursor-pointer"
+            className="w-full accent-cyan-500 h-2 bg-slate-200 dark:bg-slate-800 rounded cursor-pointer"
           />
         </div>
       </div>

@@ -9,6 +9,10 @@ import {
   Pause,
   Square,
   RotateCcw,
+  Undo2,
+  Redo2,
+  Sun,
+  Moon,
   Sparkles,
   Zap,
   Activity,
@@ -49,6 +53,7 @@ import {
   Gauge,
   Move
 } from 'lucide-react';
+import { useAppTheme } from '../services/themeStorage';
 
 // ==========================================
 // 1. Audio Engine for Realistic Hardware Sounds
@@ -752,10 +757,22 @@ export function CircuitWizardLab() {
 
   // Active menu dropdown
   const [activeMenu, setActiveMenu] = useState<'file' | 'edit' | 'view' | 'project' | 'help' | null>(null);
+  const { isDark, toggleTheme } = useAppTheme();
 
-  // Clipboard & Undo History
+  // Clipboard & Multi-Step Undo/Redo History
   const [clipboardComp, setClipboardComp] = useState<CWElement | null>(null);
-  const [historyStack, setHistoryStack] = useState<Array<{ elements: CWElement[]; wires: CWWire[] }>>([]);
+  const [historyStack, setHistoryStack] = useState<
+    Array<{ elements: CWElement[]; wires: CWWire[]; activeCircuit: CWSampleCircuit }>
+  >([]);
+  const [redoStack, setRedoStack] = useState<
+    Array<{ elements: CWElement[]; wires: CWWire[]; activeCircuit: CWSampleCircuit }>
+  >([]);
+  const dragStartSnapshotRef = useRef<{
+    elements: CWElement[];
+    wires: CWWire[];
+    activeCircuit: CWSampleCircuit;
+  } | null>(null);
+  const inspectorSnapshotPushedRef = useRef<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // ----------------------------------------------------
@@ -1006,21 +1023,55 @@ export function CircuitWizardLab() {
   }, []);
 
   // ----------------------------------------------------
-  // Project Actions: New, Load, Reset, Clipboard & History
+  // Project Actions: New, Load, Reset, Clipboard & Undo/Redo
   // ----------------------------------------------------
+  const cloneSnapshot = useCallback(
+    (els: CWElement[], wrs: CWWire[], circ: CWSampleCircuit) => ({
+      elements: els.map((el) => ({ ...el })),
+      wires: wrs.map((w) => ({ ...w })),
+      activeCircuit: {
+        ...circ,
+        elements: [...circ.elements],
+        wires: [...circ.wires],
+        instructions: { ...circ.instructions },
+      },
+    }),
+    []
+  );
+
   const pushHistory = useCallback(() => {
-    setHistoryStack((prev) => [...prev.slice(-15), { elements: [...elements], wires: [...wires] }]);
-  }, [elements, wires]);
+    const snap = cloneSnapshot(elements, wires, activeCircuit);
+    setHistoryStack((prev) => [...prev.slice(-39), snap]);
+    setRedoStack([]);
+  }, [elements, wires, activeCircuit, cloneSnapshot]);
 
   const handleUndo = useCallback(() => {
     if (historyStack.length === 0) return;
-    const last = historyStack[historyStack.length - 1];
+    const previous = historyStack[historyStack.length - 1];
+    const currentSnap = cloneSnapshot(elements, wires, activeCircuit);
     setHistoryStack((prev) => prev.slice(0, -1));
-    setElements(last.elements);
-    setWires(last.wires);
+    setRedoStack((prev) => [...prev.slice(-39), currentSnap]);
+    setElements(previous.elements);
+    setWires(previous.wires);
+    setActiveCircuit(previous.activeCircuit);
     setSelectedCompId(null);
     setSelectedWireId(null);
-  }, [historyStack]);
+    setWiringFrom(null);
+  }, [historyStack, elements, wires, activeCircuit, cloneSnapshot]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    const currentSnap = cloneSnapshot(elements, wires, activeCircuit);
+    setRedoStack((prev) => prev.slice(0, -1));
+    setHistoryStack((prev) => [...prev.slice(-39), currentSnap]);
+    setElements(next.elements);
+    setWires(next.wires);
+    setActiveCircuit(next.activeCircuit);
+    setSelectedCompId(null);
+    setSelectedWireId(null);
+    setWiringFrom(null);
+  }, [redoStack, elements, wires, activeCircuit, cloneSnapshot]);
 
   const handleCopy = useCallback(() => {
     const comp = elements.find((e) => e.id === selectedCompId);
@@ -1137,7 +1188,6 @@ export function CircuitWizardLab() {
   };
 
   const handleStartBreadboardProject = () => {
-    pushHistory();
     handleLoadSample(CW_SAMPLE_CIRCUITS[6]);
     setShowNewProjectModal(false);
   };
@@ -1145,8 +1195,8 @@ export function CircuitWizardLab() {
   const handleLoadSample = (sample: CWSampleCircuit) => {
     pushHistory();
     setActiveCircuit(sample);
-    setElements(sample.elements);
-    setWires(sample.wires);
+    setElements(sample.elements.map((el) => ({ ...el })));
+    setWires(sample.wires.map((w) => ({ ...w })));
     setSelectedCompId(null);
     setSelectedWireId(null);
     setWiringFrom(null);
@@ -1163,6 +1213,7 @@ export function CircuitWizardLab() {
   // Component Manipulation: Add, Drag, Rotate, Delete
   // ----------------------------------------------------
   const handleAddComponent = (item: GalleryItem, pos?: { x: number; y: number }) => {
+    pushHistory();
     if (soundEnabled) cwAudio.playWireConnect();
     const newId = `comp_${Date.now()}_${Math.floor(Math.random() * 100)}`;
     const newRef = `${item.kind.slice(0, 2).toUpperCase()}${elements.length + 1}`;
@@ -1197,6 +1248,7 @@ export function CircuitWizardLab() {
     e.stopPropagation();
     setSelectedCompId(comp.id);
     setSelectedWireId(null);
+    dragStartSnapshotRef.current = cloneSnapshot(elements, wires, activeCircuit);
     const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
     const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
     const coords = getCanvasCoords(clientX, clientY);
@@ -1228,11 +1280,24 @@ export function CircuitWizardLab() {
   };
 
   const handleMouseUp = () => {
+    if (draggingCompId && dragStartSnapshotRef.current) {
+      const startSnap = dragStartSnapshotRef.current;
+      const moved = startSnap.elements.some((startEl) => {
+        const currentEl = elements.find((el) => el.id === startEl.id);
+        return currentEl && (Math.abs(currentEl.x - startEl.x) > 0.5 || Math.abs(currentEl.y - startEl.y) > 0.5);
+      });
+      if (moved) {
+        setHistoryStack((prev) => [...prev.slice(-39), startSnap]);
+        setRedoStack([]);
+      }
+    }
+    dragStartSnapshotRef.current = null;
     setDraggingCompId(null);
   };
 
   // Toggle switch/button state
   const handleToggleSwitch = (id: string) => {
+    pushHistory();
     if (soundEnabled) cwAudio.playSwitchClick();
     setElements((prev) =>
       prev.map((el) => {
@@ -1245,7 +1310,8 @@ export function CircuitWizardLab() {
   };
 
   // Rotate component
-  const handleRotateComponent = (id: string) => {
+  const handleRotateComponent = useCallback((id: string) => {
+    pushHistory();
     if (soundEnabled) cwAudio.playWireConnect();
     setElements((prev) =>
       prev.map((el) => {
@@ -1256,17 +1322,19 @@ export function CircuitWizardLab() {
         return el;
       })
     );
-  };
+  }, [pushHistory, soundEnabled]);
 
   // Delete component and all connected wires
-  const handleDeleteComponent = (id: string) => {
+  const handleDeleteComponent = useCallback((id: string) => {
+    pushHistory();
     setElements((prev) => prev.filter((el) => el.id !== id));
     setWires((prev) => prev.filter((w) => w.fromCompId !== id && w.toCompId !== id));
     setSelectedCompId(null);
-  };
+  }, [pushHistory]);
 
   // Duplicate component
   const handleDuplicateComponent = (comp: CWElement) => {
+    pushHistory();
     const newId = `comp_${Date.now()}`;
     const newRef = `${comp.kind.slice(0, 2).toUpperCase()}${elements.length + 1}`;
     const dup: CWElement = {
@@ -1303,6 +1371,7 @@ export function CircuitWizardLab() {
         return;
       }
 
+      pushHistory();
       if (soundEnabled) cwAudio.playWireConnect();
       const newWire: CWWire = {
         id: `wire_${Date.now()}`,
@@ -1318,10 +1387,104 @@ export function CircuitWizardLab() {
   };
 
   // Delete selected wire
-  const handleDeleteWire = (wireId: string) => {
+  const handleDeleteWire = useCallback((wireId: string) => {
+    pushHistory();
     setWires((prev) => prev.filter((w) => w.id !== wireId));
     setSelectedWireId(null);
-  };
+  }, [pushHistory]);
+
+  // Keyboard shortcuts (Ctrl+Z Undo, Ctrl+Y/Ctrl+Shift+Z Redo, Ctrl+N/O/S, Delete, R, F9, F1)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+
+      if (e.key === 'Escape') {
+        setActiveMenu(null);
+        setWiringFrom(null);
+        return;
+      }
+      if (isTyping) return;
+
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+
+      if (mod && key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) {
+        e.preventDefault();
+        handleRedo();
+      } else if (mod && key === 'n') {
+        e.preventDefault();
+        setShowNewProjectModal(true);
+      } else if (mod && key === 'o') {
+        e.preventDefault();
+        setRightTab('assistant');
+      } else if (mod && key === 's') {
+        e.preventDefault();
+        handleSaveCWZ();
+      } else if (mod && key === 'c') {
+        e.preventDefault();
+        handleCopy();
+      } else if (mod && key === 'x') {
+        e.preventDefault();
+        handleCut();
+      } else if (mod && key === 'v') {
+        e.preventDefault();
+        handlePaste();
+      } else if (mod && key === 'a') {
+        e.preventDefault();
+        handleSelectAll();
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && (selectedCompId || selectedWireId)) {
+        e.preventDefault();
+        if (selectedCompId) handleDeleteComponent(selectedCompId);
+        else if (selectedWireId) handleDeleteWire(selectedWireId);
+      } else if (!mod && key === 'r' && selectedCompId) {
+        e.preventDefault();
+        handleRotateComponent(selectedCompId);
+      } else if (e.key === 'F9') {
+        e.preventDefault();
+        setIsSimulating(true);
+        setIsPaused(false);
+      } else if (e.key === 'F1') {
+        e.preventDefault();
+        setShowHelpModal(true);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    handleUndo,
+    handleRedo,
+    handleSaveCWZ,
+    handleCopy,
+    handleCut,
+    handlePaste,
+    handleSelectAll,
+    handleDeleteComponent,
+    handleDeleteWire,
+    handleRotateComponent,
+    selectedCompId,
+    selectedWireId,
+  ]);
+
+  // Listen for Main Menu ("القائمة الرئيسية") File actions triggered from top App header
+  useEffect(() => {
+    const onMenuAction = (e: Event) => {
+      const action = (e as CustomEvent<string>).detail;
+      if (action === 'new') {
+        setShowNewProjectModal(true);
+      } else if (action === 'open_samples') {
+        setRightTab('assistant');
+      } else if (action === 'save') {
+        handleSaveCWZ();
+      }
+    };
+    window.addEventListener('cw-menu-action', onMenuAction);
+    return () => window.removeEventListener('cw-menu-action', onMenuAction);
+  }, [handleSaveCWZ]);
 
   // Selected element object for inspector
   const selectedComp = useMemo(() => {
@@ -1364,7 +1527,7 @@ export function CircuitWizardLab() {
     <div
       ref={labContainerRef}
       dir="ltr"
-      className="w-full bg-[#808080] text-slate-900 select-none font-['Tahoma',sans-serif] text-xs flex flex-col shadow-2xl border border-[#404040] overflow-hidden rounded-md transition-all force-ltr"
+      className="w-full bg-slate-200 dark:bg-[#808080] text-slate-900 select-none font-['Tahoma',sans-serif] text-xs flex flex-col shadow-xl border border-slate-300 dark:border-[#404040] overflow-visible rounded-lg transition-all force-ltr relative"
       style={{
         direction: 'ltr',
         height: isFullscreen ? '100vh' : 'calc(100vh - 145px)',
@@ -1432,29 +1595,34 @@ export function CircuitWizardLab() {
       {/* ======================================================== */}
       {/* 2. Menu Bar: File  Edit  View  Project  Help             */}
       {/* ======================================================== */}
-      <div className="bg-[#ece9d8] border-b border-[#aca899] px-2 py-0.5 flex items-center gap-0.5 text-[11px] text-slate-800 shrink-0 relative overflow-x-auto no-scrollbar font-medium">
-        {/* Menu Item: File */}
+      <div className="bg-[#ece9d8] border-b border-[#aca899] px-2 py-1 flex flex-wrap items-center gap-1 text-[11px] text-slate-800 shrink-0 relative z-40 font-medium">
+        {/* Menu Item: File (القائمة الرئيسية) */}
         <div className="relative">
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               setActiveMenu(activeMenu === 'file' ? null : 'file');
             }}
-            className={`px-2 py-0.5 rounded hover:bg-[#316ac5] hover:text-white transition-colors ${
+            className={`px-2.5 py-0.5 rounded hover:bg-[#316ac5] hover:text-white transition-colors font-bold flex items-center gap-1 ${
               activeMenu === 'file' ? 'bg-[#316ac5] text-white' : ''
             }`}
           >
-            <span className="underline">F</span>ile
+            <span><span className="underline">F</span>ile (القائمة الرئيسية)</span>
+            <ChevronDown className="w-3 h-3" />
           </button>
           {activeMenu === 'file' && (
-            <div className="absolute left-0 top-full mt-0.5 w-56 bg-white border border-[#7a7a7a] shadow-xl rounded-sm py-1 z-50 text-[11px] text-slate-800 divide-y divide-slate-100">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute left-0 top-full mt-0.5 w-60 bg-white border border-[#7a7a7a] shadow-2xl rounded-sm py-1 z-50 text-[11px] text-slate-800 divide-y divide-slate-100"
+            >
               <div className="py-0.5">
                 <button
                   onClick={() => {
                     setShowNewProjectModal(true);
                     setActiveMenu(null);
                   }}
-                  className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
+                  className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
                 >
                   <span className="font-bold flex items-center gap-1.5">
                     <FilePlus className="w-3.5 h-3.5 text-blue-600" />
@@ -1464,10 +1632,22 @@ export function CircuitWizardLab() {
                 </button>
                 <button
                   onClick={() => {
+                    handleStartBreadboardProject();
+                    setActiveMenu(null);
+                  }}
+                  className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-emerald-600" />
+                    New Breadboard (لوحة تجارب)
+                  </span>
+                </button>
+                <button
+                  onClick={() => {
                     setRightTab('assistant');
                     setActiveMenu(null);
                   }}
-                  className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
+                  className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
                 >
                   <span className="flex items-center gap-1.5">
                     <FolderOpen className="w-3.5 h-3.5 text-amber-600" />
@@ -1480,7 +1660,7 @@ export function CircuitWizardLab() {
                     fileInputRef.current?.click();
                     setActiveMenu(null);
                   }}
-                  className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
+                  className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
                 >
                   <span className="flex items-center gap-1.5">
                     <Upload className="w-3.5 h-3.5 text-slate-600" />
@@ -1494,11 +1674,11 @@ export function CircuitWizardLab() {
                     handleSaveCWZ();
                     setActiveMenu(null);
                   }}
-                  className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
+                  className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
                 >
                   <span className="flex items-center gap-1.5">
                     <Save className="w-3.5 h-3.5 text-blue-600" />
-                    Save .cwz File
+                    Save .cwz File (حفظ)
                   </span>
                   <span className="text-[10px] text-slate-400">Ctrl+S</span>
                 </button>
@@ -1507,7 +1687,7 @@ export function CircuitWizardLab() {
                     window.print();
                     setActiveMenu(null);
                   }}
-                  className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
+                  className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
                 >
                   <span className="flex items-center gap-1.5">
                     <Printer className="w-3.5 h-3.5 text-slate-600" />
@@ -1522,7 +1702,7 @@ export function CircuitWizardLab() {
                     handleClearCanvas();
                     setActiveMenu(null);
                   }}
-                  className="w-full text-left px-3 py-1 hover:bg-rose-600 hover:text-white flex items-center justify-between text-rose-700"
+                  className="w-full text-left px-3 py-1.5 hover:bg-rose-600 hover:text-white flex items-center justify-between text-rose-700"
                 >
                   <span className="flex items-center gap-1.5">
                     <Trash2 className="w-3.5 h-3.5 text-rose-600" />
@@ -1537,6 +1717,7 @@ export function CircuitWizardLab() {
         {/* Menu Item: Edit */}
         <div className="relative">
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               setActiveMenu(activeMenu === 'edit' ? null : 'edit');
@@ -1548,7 +1729,10 @@ export function CircuitWizardLab() {
             <span className="underline">E</span>dit
           </button>
           {activeMenu === 'edit' && (
-            <div className="absolute left-0 top-full mt-0.5 w-52 bg-white border border-[#7a7a7a] shadow-xl rounded-sm py-1 z-50 text-[11px] text-slate-800 divide-y divide-slate-100">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute left-0 top-full mt-0.5 w-56 bg-white border border-[#7a7a7a] shadow-2xl rounded-sm py-1 z-50 text-[11px] text-slate-800 divide-y divide-slate-100"
+            >
               <div className="py-0.5">
                 <button
                   onClick={() => {
@@ -1556,15 +1740,31 @@ export function CircuitWizardLab() {
                     setActiveMenu(null);
                   }}
                   disabled={historyStack.length === 0}
-                  className={`w-full text-left px-3 py-1 flex items-center justify-between ${
-                    historyStack.length > 0 ? 'hover:bg-[#316ac5] hover:text-white' : 'text-slate-400 cursor-not-allowed'
+                  className={`w-full text-left px-3 py-1.5 flex items-center justify-between ${
+                    historyStack.length > 0 ? 'hover:bg-[#316ac5] hover:text-white font-semibold' : 'text-slate-400 cursor-not-allowed'
                   }`}
                 >
                   <span className="flex items-center gap-1.5">
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Undo (تراجع)
+                    <Undo2 className="w-3.5 h-3.5" />
+                    Undo (تراجع) {historyStack.length > 0 ? `(${historyStack.length})` : ''}
                   </span>
                   <span className="text-[10px] text-slate-400">Ctrl+Z</span>
+                </button>
+                <button
+                  onClick={() => {
+                    handleRedo();
+                    setActiveMenu(null);
+                  }}
+                  disabled={redoStack.length === 0}
+                  className={`w-full text-left px-3 py-1.5 flex items-center justify-between ${
+                    redoStack.length > 0 ? 'hover:bg-[#316ac5] hover:text-white font-semibold' : 'text-slate-400 cursor-not-allowed'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Redo2 className="w-3.5 h-3.5" />
+                    Redo (تقدم) {redoStack.length > 0 ? `(${redoStack.length})` : ''}
+                  </span>
+                  <span className="text-[10px] text-slate-400">Ctrl+Y</span>
                 </button>
               </div>
               <div className="py-0.5">
@@ -1574,7 +1774,7 @@ export function CircuitWizardLab() {
                     setActiveMenu(null);
                   }}
                   disabled={!selectedCompId}
-                  className={`w-full text-left px-3 py-1 flex items-center justify-between ${
+                  className={`w-full text-left px-3 py-1.5 flex items-center justify-between ${
                     selectedCompId ? 'hover:bg-[#316ac5] hover:text-white' : 'text-slate-400 cursor-not-allowed'
                   }`}
                 >
@@ -1590,7 +1790,7 @@ export function CircuitWizardLab() {
                     setActiveMenu(null);
                   }}
                   disabled={!selectedCompId}
-                  className={`w-full text-left px-3 py-1 flex items-center justify-between ${
+                  className={`w-full text-left px-3 py-1.5 flex items-center justify-between ${
                     selectedCompId ? 'hover:bg-[#316ac5] hover:text-white' : 'text-slate-400 cursor-not-allowed'
                   }`}
                 >
@@ -1606,7 +1806,7 @@ export function CircuitWizardLab() {
                     setActiveMenu(null);
                   }}
                   disabled={!clipboardComp}
-                  className={`w-full text-left px-3 py-1 flex items-center justify-between ${
+                  className={`w-full text-left px-3 py-1.5 flex items-center justify-between ${
                     clipboardComp ? 'hover:bg-[#316ac5] hover:text-white font-bold' : 'text-slate-400 cursor-not-allowed'
                   }`}
                 >
@@ -1624,7 +1824,7 @@ export function CircuitWizardLab() {
                       handleRotateComponent(selectedCompId);
                       setActiveMenu(null);
                     }}
-                    className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
+                    className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
                   >
                     <span className="flex items-center gap-1.5">
                       <RotateCw className="w-3.5 h-3.5" />
@@ -1638,7 +1838,7 @@ export function CircuitWizardLab() {
                     handleSelectAll();
                     setActiveMenu(null);
                   }}
-                  className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
+                  className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between"
                 >
                   <span>Select All (تحديد الكل)</span>
                   <span className="text-[10px] text-slate-400">Ctrl+A</span>
@@ -1650,7 +1850,7 @@ export function CircuitWizardLab() {
                       else if (selectedWireId) handleDeleteWire(selectedWireId);
                       setActiveMenu(null);
                     }}
-                    className="w-full text-left px-3 py-1 hover:bg-rose-600 hover:text-white flex items-center justify-between text-rose-600"
+                    className="w-full text-left px-3 py-1.5 hover:bg-rose-600 hover:text-white flex items-center justify-between text-rose-600"
                   >
                     <span className="flex items-center gap-1.5">
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1667,6 +1867,7 @@ export function CircuitWizardLab() {
         {/* Menu Item: View */}
         <div className="relative">
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               setActiveMenu(activeMenu === 'view' ? null : 'view');
@@ -1678,35 +1879,44 @@ export function CircuitWizardLab() {
             <span className="underline">V</span>iew
           </button>
           {activeMenu === 'view' && (
-            <div className="absolute left-0 top-full mt-0.5 w-52 bg-white border border-[#7a7a7a] shadow-xl rounded-sm py-1 z-50 text-[11px] text-slate-800 divide-y divide-slate-100">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute left-0 top-full mt-0.5 w-56 bg-white border border-[#7a7a7a] shadow-2xl rounded-sm py-1 z-50 text-[11px] text-slate-800 divide-y divide-slate-100"
+            >
               <div className="py-0.5">
-                <button onClick={() => { setMode('realworld'); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
+                <button onClick={() => { setMode('realworld'); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
                   <span>Real World (المكونات الواقعية)</span> {mode === 'realworld' && <Check className="w-3.5 h-3.5 text-blue-600" />}
                 </button>
-                <button onClick={() => { setMode('normal'); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
+                <button onClick={() => { setMode('normal'); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
                   <span>Normal (المخطط الرمزي)</span> {mode === 'normal' && <Check className="w-3.5 h-3.5 text-blue-600" />}
                 </button>
-                <button onClick={() => { setMode('current_flow'); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
+                <button onClick={() => { setMode('current_flow'); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
                   <span>Current Flow (سريان التيار)</span> {mode === 'current_flow' && <Check className="w-3.5 h-3.5 text-blue-600" />}
                 </button>
-                <button onClick={() => { setMode('voltage_levels'); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
+                <button onClick={() => { setMode('voltage_levels'); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
                   <span>Voltage Levels (مستويات الجهد)</span> {mode === 'voltage_levels' && <Check className="w-3.5 h-3.5 text-blue-600" />}
                 </button>
               </div>
               <div className="py-0.5">
-                <button onClick={() => { setShowGrid(!showGrid); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
+                <button onClick={() => { toggleTheme(); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between font-bold">
+                  <span className="flex items-center gap-1.5">
+                    {isDark ? <Sun className="w-3.5 h-3.5 text-amber-500" /> : <Moon className="w-3.5 h-3.5 text-blue-600" />}
+                    {isDark ? 'Switch to Day Mode (الوضع النهاري)' : 'Switch to Night Mode (الوضع الليلي)'}
+                  </span>
+                </button>
+                <button onClick={() => { setShowGrid(!showGrid); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
                   <span>Toggle Grid Dots (الشبكة)</span> {showGrid && <Check className="w-3.5 h-3.5 text-blue-600" />}
                 </button>
-                <button onClick={() => { setZoomPercent((z) => Math.min(z + 10, 150)); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
+                <button onClick={() => { setZoomPercent((z) => Math.min(z + 10, 150)); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
                   <span>Zoom In (تكبير)</span> <span className="text-[10px] text-slate-400">+10%</span>
                 </button>
-                <button onClick={() => { setZoomPercent((z) => Math.max(z - 10, 60)); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
+                <button onClick={() => { setZoomPercent((z) => Math.max(z - 10, 60)); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
                   <span>Zoom Out (تصغير)</span> <span className="text-[10px] text-slate-400">-10%</span>
                 </button>
-                <button onClick={() => { setZoomPercent(100); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
+                <button onClick={() => { setZoomPercent(100); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
                   <span>Reset Zoom (100%)</span> <span className="text-[10px] text-slate-400">100%</span>
                 </button>
-                <button onClick={() => { toggleFullscreen(); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
+                <button onClick={() => { toggleFullscreen(); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
                   <span>Fullscreen (ملء الشاشة)</span> <span className="text-[10px] text-slate-400">{isFullscreen ? 'Esc' : 'F11'}</span>
                 </button>
               </div>
@@ -1717,6 +1927,7 @@ export function CircuitWizardLab() {
         {/* Menu Item: Project */}
         <div className="relative">
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               setActiveMenu(activeMenu === 'project' ? null : 'project');
@@ -1728,26 +1939,29 @@ export function CircuitWizardLab() {
             <span className="underline">P</span>roject
           </button>
           {activeMenu === 'project' && (
-            <div className="absolute left-0 top-full mt-0.5 w-52 bg-white border border-[#7a7a7a] shadow-xl rounded-sm py-1 z-50 text-[11px] text-slate-800 divide-y divide-slate-100">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute right-0 sm:left-0 sm:right-auto top-full mt-0.5 w-52 bg-white border border-[#7a7a7a] shadow-2xl rounded-sm py-1 z-50 text-[11px] text-slate-800 divide-y divide-slate-100"
+            >
               <div className="py-0.5">
-                <button onClick={() => { setIsSimulating(true); setIsPaused(false); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between font-bold text-emerald-700">
+                <button onClick={() => { setIsSimulating(true); setIsPaused(false); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between font-bold text-emerald-700">
                   <span className="flex items-center gap-1.5"><Play className="w-3.5 h-3.5 fill-current" /> Run Simulation</span> <span className="text-[10px] text-slate-400">F9</span>
                 </button>
-                <button onClick={() => { setIsPaused(!isPaused); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between text-amber-700">
+                <button onClick={() => { setIsPaused(!isPaused); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between text-amber-700">
                   <span className="flex items-center gap-1.5"><Pause className="w-3.5 h-3.5 fill-current" /> Pause</span> <span className="text-[10px] text-slate-400">❚❚</span>
                 </button>
-                <button onClick={() => { setIsSimulating(false); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between text-rose-700">
+                <button onClick={() => { setIsSimulating(false); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between text-rose-700">
                   <span className="flex items-center gap-1.5"><Square className="w-3.5 h-3.5 fill-current" /> Stop</span> <span className="text-[10px] text-slate-400">■</span>
                 </button>
               </div>
               <div className="py-0.5">
-                <button onClick={() => { setRightTab('gallery'); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
+                <button onClick={() => { setRightTab('gallery'); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
                   <span className="flex items-center gap-1.5"><Cpu className="w-3.5 h-3.5" /> Component Gallery</span>
                 </button>
-                <button onClick={() => { setRightTab('assistant'); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
+                <button onClick={() => { setRightTab('assistant'); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
                   <span className="flex items-center gap-1.5"><Lightbulb className="w-3.5 h-3.5 text-amber-500" /> Sample Assistant</span>
                 </button>
-                <button onClick={() => { setBottomTab('bom'); setActiveMenu(null); }} className="w-full text-left px-3 py-1 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
+                <button onClick={() => { setBottomTab('bom'); setActiveMenu(null); }} className="w-full text-left px-3 py-1.5 hover:bg-[#316ac5] hover:text-white flex items-center justify-between">
                   <span className="flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" /> Bill of Materials...</span>
                 </button>
               </div>
@@ -1758,6 +1972,7 @@ export function CircuitWizardLab() {
         {/* Menu Item: Help */}
         <div className="relative">
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               setActiveMenu(activeMenu === 'help' ? null : 'help');
@@ -1769,7 +1984,10 @@ export function CircuitWizardLab() {
             <span className="underline">H</span>elp
           </button>
           {activeMenu === 'help' && (
-            <div className="absolute left-0 top-full mt-0.5 w-56 bg-white border border-[#7a7a7a] shadow-xl rounded-sm py-1 z-50 text-[11px] text-slate-800 divide-y divide-slate-100">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute right-0 sm:left-0 sm:right-auto top-full mt-0.5 w-56 bg-white border border-[#7a7a7a] shadow-2xl rounded-sm py-1 z-50 text-[11px] text-slate-800 divide-y divide-slate-100"
+            >
               <div className="py-0.5">
                 <button
                   onClick={() => {
@@ -1898,17 +2116,31 @@ export function CircuitWizardLab() {
           <Clipboard className="w-3.5 h-3.5" />
         </button>
 
-        {/* Undo */}
-        <button
-          onClick={handleUndo}
-          disabled={historyStack.length === 0}
-          className={`p-1 rounded-xs transition shrink-0 ${
-            historyStack.length > 0 ? 'hover:bg-white text-slate-800' : 'text-slate-400 cursor-not-allowed'
-          }`}
-          title="Undo Last Action (تراجع - Ctrl+Z)"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-        </button>
+        {/* Undo (تراجع) & Redo (تقدم) */}
+        <div className="flex items-center gap-0.5 bg-white/80 border border-[#aca899] rounded-xs p-0.5 shrink-0">
+          <button
+            onClick={handleUndo}
+            disabled={historyStack.length === 0}
+            className={`px-1.5 py-0.5 rounded-xs transition flex items-center gap-1 font-bold text-[10px] ${
+              historyStack.length > 0 ? 'hover:bg-blue-50 text-slate-800' : 'text-slate-400 cursor-not-allowed'
+            }`}
+            title={`Undo Last Action (تراجع خطوة - Ctrl+Z) [${historyStack.length}]`}
+          >
+            <Undo2 className="w-3.5 h-3.5 text-blue-700" />
+            <span className="hidden sm:inline">تراجع</span>
+          </button>
+          <button
+            onClick={handleRedo}
+            disabled={redoStack.length === 0}
+            className={`px-1.5 py-0.5 rounded-xs transition flex items-center gap-1 font-bold text-[10px] ${
+              redoStack.length > 0 ? 'hover:bg-blue-50 text-slate-800' : 'text-slate-400 cursor-not-allowed'
+            }`}
+            title={`Redo Action (تقدم خطوة - Ctrl+Y) [${redoStack.length}]`}
+          >
+            <Redo2 className="w-3.5 h-3.5 text-emerald-700" />
+            <span className="hidden sm:inline">تقدم</span>
+          </button>
+        </div>
 
         {/* Delete */}
         <button
@@ -2163,6 +2395,15 @@ export function CircuitWizardLab() {
                 <input
                   type="number"
                   value={selectedComp.value}
+                  onFocus={() => {
+                    if (!inspectorSnapshotPushedRef.current) {
+                      pushHistory();
+                      inspectorSnapshotPushedRef.current = true;
+                    }
+                  }}
+                  onBlur={() => {
+                    inspectorSnapshotPushedRef.current = false;
+                  }}
                   onChange={(e) => {
                     const val = parseFloat(e.target.value) || 0;
                     setElements((prev) =>
@@ -2184,6 +2425,15 @@ export function CircuitWizardLab() {
                   min="0"
                   max="100"
                   value={selectedComp.setting ?? 50}
+                  onMouseDown={() => {
+                    if (!inspectorSnapshotPushedRef.current) {
+                      pushHistory();
+                      inspectorSnapshotPushedRef.current = true;
+                    }
+                  }}
+                  onMouseUp={() => {
+                    inspectorSnapshotPushedRef.current = false;
+                  }}
                   onChange={(e) => {
                     const val = parseInt(e.target.value, 10);
                     setElements((prev) =>
@@ -2341,7 +2591,7 @@ export function CircuitWizardLab() {
         {/* B. Center Workspace: Paper Page with Drop Shadow       */}
         {/* ====================================================== */}
         <div
-          className="flex-1 bg-[#808080] p-1 sm:p-3 md:p-4 overflow-auto flex items-center justify-center relative touch-pan-x touch-pan-y max-w-full box-border"
+          className="flex-1 bg-slate-200 dark:bg-[#808080] p-1 sm:p-3 md:p-4 overflow-auto flex items-center justify-center relative touch-pan-x touch-pan-y max-w-full box-border"
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
           onTouchMove={handleMouseMove}
@@ -3581,6 +3831,10 @@ export function CircuitWizardLab() {
                     <kbd className="font-mono font-bold bg-white px-1.5 py-0.2 border rounded shadow-2xs">Ctrl + Z</kbd>
                   </div>
                   <div className="p-1.5 bg-slate-50 border rounded flex justify-between">
+                    <span className="text-slate-600">تقدم (Redo):</span>
+                    <kbd className="font-mono font-bold bg-white px-1.5 py-0.2 border rounded shadow-2xs">Ctrl + Y</kbd>
+                  </div>
+                  <div className="p-1.5 bg-slate-50 border rounded flex justify-between">
                     <span className="text-slate-600">قص المكون:</span>
                     <kbd className="font-mono font-bold bg-white px-1.5 py-0.2 border rounded shadow-2xs">Ctrl + X</kbd>
                   </div>
@@ -3702,6 +3956,7 @@ export function CircuitWizardLab() {
               </button>
               <button
                 onClick={() => {
+                  pushHistory();
                   setElements((prev) => prev.map((el) => (el.id === editingComp.id ? editingComp : el)));
                   setShowPropertiesModal(false);
                 }}

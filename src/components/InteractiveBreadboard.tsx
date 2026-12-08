@@ -16,7 +16,9 @@ import {
   ArrowRight,
   Gauge,
   Activity,
-  Crosshair
+  Crosshair,
+  Undo2,
+  Redo2
 } from 'lucide-react';
 
 export interface BreadboardPort {
@@ -191,6 +193,55 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
 
   // Selected wire for deletion
   const [selectedWireId, setSelectedWireId] = useState<string | null>(null);
+
+  // Multi-step Undo & Redo stacks for Breadboard projects
+  const [bbHistory, setBbHistory] = useState<Array<{ wires: InteractiveWire[]; components: PlacedComponent[] }>>([]);
+  const [bbRedo, setBbRedo] = useState<Array<{ wires: InteractiveWire[]; components: PlacedComponent[] }>>([]);
+
+  const pushBbHistory = () => {
+    setBbHistory(prev => [
+      ...prev.slice(-29),
+      {
+        wires: wires.map(w => ({ ...w, fromPos: { ...w.fromPos }, toPos: { ...w.toPos } })),
+        components: components.map(c => ({ ...c, state: c.state ? { ...c.state } : undefined }))
+      }
+    ]);
+    setBbRedo([]);
+  };
+
+  const handleBbUndo = () => {
+    if (bbHistory.length === 0) return;
+    const prevSnap = bbHistory[bbHistory.length - 1];
+    setBbHistory(prev => prev.slice(0, -1));
+    setBbRedo(prev => [
+      ...prev.slice(-29),
+      {
+        wires: wires.map(w => ({ ...w, fromPos: { ...w.fromPos }, toPos: { ...w.toPos } })),
+        components: components.map(c => ({ ...c, state: c.state ? { ...c.state } : undefined }))
+      }
+    ]);
+    setWires(prevSnap.wires);
+    setComponents(prevSnap.components);
+    setSelectedWireId(null);
+    setPendingPort(null);
+  };
+
+  const handleBbRedo = () => {
+    if (bbRedo.length === 0) return;
+    const nextSnap = bbRedo[bbRedo.length - 1];
+    setBbRedo(prev => prev.slice(0, -1));
+    setBbHistory(prev => [
+      ...prev.slice(-29),
+      {
+        wires: wires.map(w => ({ ...w, fromPos: { ...w.fromPos }, toPos: { ...w.toPos } })),
+        components: components.map(c => ({ ...c, state: c.state ? { ...c.state } : undefined }))
+      }
+    ]);
+    setWires(nextSnap.wires);
+    setComponents(nextSnap.components);
+    setSelectedWireId(null);
+    setPendingPort(null);
+  };
 
   // Define All Ports / Pins dynamically based on placed components and Breadboard
   const getAvailablePorts = (): BreadboardPort[] => {
@@ -410,6 +461,7 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
       setPendingPort(port);
     } else {
       if (pendingPort.id !== port.id) {
+        pushBbHistory();
         const newWire: InteractiveWire = {
           id: `wire_${Date.now()}`,
           fromPortId: pendingPort.id,
@@ -449,12 +501,14 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
   // Delete selected wire
   const handleDeleteWire = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    pushBbHistory();
     setWires(prev => prev.filter(w => w.id !== id));
     if (selectedWireId === id) setSelectedWireId(null);
   };
 
   // Pre-load specific circuits
   const loadPresetCircuit = (preset: 'led' | 'motor' | 'servo' | 'clear') => {
+    pushBbHistory();
     setPendingPort(null);
     if (preset === 'clear') {
       setWires([]);
@@ -562,37 +616,66 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
   };
 
   return (
-    <div className="bg-[#0a1329] border-2 border-[#00d2ff]/30 rounded-3xl p-5 shadow-2xl flex flex-col gap-4 text-slate-100 font-sans select-none">
+    <div className="bg-white dark:bg-[#0a1329] border-2 border-blue-200 dark:border-[#00d2ff]/30 rounded-3xl p-4 sm:p-5 shadow-xl flex flex-col gap-4 text-slate-900 dark:text-slate-100 font-sans select-none">
       {/* Header & Instructions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-[#00d2ff]/20 pb-3 gap-3">
+      <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-200 dark:border-[#00d2ff]/20 pb-3 gap-3">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl bg-[#0e2554] text-[#00d2ff] border border-[#00d2ff]/40 shadow-md">
-            <Layers className="w-6 h-6 text-[#fbbf24]" />
+          <div className="p-2.5 rounded-2xl bg-blue-50 dark:bg-[#0e2554] text-blue-700 dark:text-[#00d2ff] border border-blue-200 dark:border-[#00d2ff]/40 shadow-sm">
+            <Layers className="w-6 h-6 text-[#d97706] dark:text-[#fbbf24]" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-white">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
               معمل لوحة التجارب وتوصيل الأسلاك والمنافذ (Breadboard & Real-Time Wiring Lab)
             </h3>
-            <span className="text-xs text-[#00d2ff] font-mono">
+            <span className="text-xs text-blue-700 dark:text-[#00d2ff] font-mono">
               Click any pin or hole to connect a wire • Realistic SPICE Continuity & Current Flow
             </span>
           </div>
         </div>
 
-        {/* Wires counter, Zoom controls & Clean button */}
+        {/* Undo/Redo, Wires counter, Zoom controls & Clean button */}
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-0.5 bg-[#060c1d] px-2 py-1 rounded-xl border border-[#00d2ff]/20 text-xs font-mono">
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#060c1d] px-1.5 py-1 rounded-xl border border-slate-200 dark:border-[#00d2ff]/20">
+            <button
+              onClick={handleBbUndo}
+              disabled={bbHistory.length === 0}
+              className={`px-2 py-0.5 rounded-lg text-xs font-bold flex items-center gap-1 transition ${
+                bbHistory.length > 0
+                  ? 'bg-white dark:bg-[#0a1329] hover:bg-blue-50 text-blue-700 dark:text-[#00d2ff] border border-slate-200 dark:border-[#00d2ff]/30 shadow-2xs'
+                  : 'text-slate-400 cursor-not-allowed'
+              }`}
+              title="تراجع خطوة سابقة"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span>تراجع</span>
+            </button>
+            <button
+              onClick={handleBbRedo}
+              disabled={bbRedo.length === 0}
+              className={`px-2 py-0.5 rounded-lg text-xs font-bold flex items-center gap-1 transition ${
+                bbRedo.length > 0
+                  ? 'bg-white dark:bg-[#0a1329] hover:bg-emerald-50 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-emerald-500/30 shadow-2xs'
+                  : 'text-slate-400 cursor-not-allowed'
+              }`}
+              title="تقدم خطوة"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+              <span>تقدم</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-[#060c1d] px-2 py-1 rounded-xl border border-slate-200 dark:border-[#00d2ff]/20 text-xs font-mono">
             <button
               onClick={() => setZoom(z => Math.max(0.35, Number((z - 0.1).toFixed(1))))}
-              className="px-1.5 py-0.5 hover:bg-[#0a1329] text-slate-300 rounded font-bold"
+              className="px-1.5 py-0.5 hover:bg-white dark:hover:bg-[#0a1329] text-slate-700 dark:text-slate-300 rounded font-bold"
               title="تصغير اللوحة"
             >
               -
             </button>
-            <span className="px-1 text-[11px] text-[#00d2ff] font-bold">{Math.round(zoom * 100)}%</span>
+            <span className="px-1 text-[11px] text-blue-700 dark:text-[#00d2ff] font-bold">{Math.round(zoom * 100)}%</span>
             <button
               onClick={() => setZoom(z => Math.min(1.5, Number((z + 0.1).toFixed(1))))}
-              className="px-1.5 py-0.5 hover:bg-[#0a1329] text-slate-300 rounded font-bold"
+              className="px-1.5 py-0.5 hover:bg-white dark:hover:bg-[#0a1329] text-slate-700 dark:text-slate-300 rounded font-bold"
               title="تكبير اللوحة"
             >
               +
@@ -605,19 +688,19 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
                 else if (w < 1024) setZoom(0.75);
                 else setZoom(1.0);
               }}
-              className="px-1.5 py-0.5 bg-[#0a1329] hover:bg-[#0e2554] text-[#00d2ff] rounded text-[10px] font-bold mr-1 border border-[#00d2ff]/30"
+              className="px-1.5 py-0.5 bg-white dark:bg-[#0a1329] hover:bg-blue-50 dark:hover:bg-[#0e2554] text-blue-700 dark:text-[#00d2ff] rounded text-[10px] font-bold mr-1 border border-blue-200 dark:border-[#00d2ff]/30"
               title="ملاءمة حجم اللوحة تلقائياً مع شاشتك"
             >
               ملاءمة
             </button>
           </div>
 
-          <span className="text-xs font-mono bg-[#060c1d] px-2.5 py-1 rounded-xl border border-[#00d2ff]/20 text-slate-300">
-            الأسلاك: <span className="text-[#fbbf24] font-bold">{wires.length}</span>
+          <span className="text-xs font-mono bg-slate-100 dark:bg-[#060c1d] px-2.5 py-1 rounded-xl border border-slate-200 dark:border-[#00d2ff]/20 text-slate-700 dark:text-slate-300">
+            الأسلاك: <span className="text-amber-700 dark:text-[#fbbf24] font-bold">{wires.length}</span>
           </span>
           <button
             onClick={() => loadPresetCircuit('clear')}
-            className="px-3 py-1.5 bg-[#0e2554] hover:bg-rose-950/60 hover:text-rose-300 rounded-xl text-xs font-semibold flex items-center gap-1 transition border border-[#00d2ff]/20"
+            className="px-3 py-1.5 bg-rose-50 dark:bg-[#0e2554] hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-300 rounded-xl text-xs font-semibold flex items-center gap-1 transition border border-rose-200 dark:border-[#00d2ff]/20"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">مسح الأسلاك</span>
@@ -626,11 +709,11 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
       </div>
 
       {/* Wire Colors & Preset Quick-Wire Toolbar */}
-      <div className="bg-[#060c1d] p-3 rounded-2xl border border-[#00d2ff]/20 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="bg-slate-50 dark:bg-[#060c1d] p-3 rounded-2xl border border-slate-200 dark:border-[#00d2ff]/20 flex flex-wrap items-center justify-between gap-3 text-xs">
         {/* Wire Color Picker */}
         <div className="flex items-center gap-2">
-          <span className="font-semibold text-slate-300 flex items-center gap-1.5">
-            <Palette className="w-4 h-4 text-[#00d2ff]" />
+          <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+            <Palette className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />
             لون السلك:
           </span>
           <div className="flex items-center gap-1.5">
@@ -640,7 +723,7 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
                 onClick={() => setSelectedWireColor(c.value)}
                 style={{ backgroundColor: c.value, borderColor: c.border || c.value }}
                 className={`w-6 h-6 rounded-full border-2 transition-transform shadow ${
-                  selectedWireColor === c.value ? 'scale-125 ring-2 ring-white ring-offset-2 ring-offset-slate-950' : 'hover:scale-110 opacity-80'
+                  selectedWireColor === c.value ? 'scale-125 ring-2 ring-blue-600 dark:ring-white ring-offset-2 ring-offset-white dark:ring-offset-slate-950' : 'hover:scale-110 opacity-85'
                 }`}
                 title={c.name}
               />
@@ -650,22 +733,22 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
 
         {/* Preset Pre-wired Circuits */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[#00d2ff] font-semibold">دوائر جاهزة للتجربة:</span>
+          <span className="text-blue-700 dark:text-[#00d2ff] font-semibold">دوائر جاهزة للتجربة:</span>
           <button
             onClick={() => loadPresetCircuit('led')}
-            className="px-2.5 py-1 bg-[#0a1329] hover:bg-gradient-to-r hover:from-[#0088ff] hover:to-[#0055ea] rounded-xl text-slate-200 hover:text-white transition font-medium border border-[#00d2ff]/20"
+            className="px-2.5 py-1 bg-white dark:bg-[#0a1329] hover:bg-gradient-to-r hover:from-[#0088ff] hover:to-[#0055ea] rounded-xl text-slate-800 dark:text-slate-200 hover:text-white transition font-medium border border-slate-200 dark:border-[#00d2ff]/20 shadow-2xs"
           >
             + دائرة LED ومقاومة
           </button>
           <button
             onClick={() => loadPresetCircuit('motor')}
-            className="px-2.5 py-1 bg-[#0a1329] hover:bg-gradient-to-r hover:from-[#0088ff] hover:to-[#0055ea] rounded-xl text-slate-200 hover:text-white transition font-medium border border-[#00d2ff]/20"
+            className="px-2.5 py-1 bg-white dark:bg-[#0a1329] hover:bg-gradient-to-r hover:from-[#0088ff] hover:to-[#0055ea] rounded-xl text-slate-800 dark:text-slate-200 hover:text-white transition font-medium border border-slate-200 dark:border-[#00d2ff]/20 shadow-2xs"
           >
             + دائرة محرك DC
           </button>
           <button
             onClick={() => loadPresetCircuit('servo')}
-            className="px-2.5 py-1 bg-[#0a1329] hover:bg-gradient-to-r hover:from-[#0088ff] hover:to-[#0055ea] rounded-xl text-slate-200 hover:text-white transition font-medium border border-[#00d2ff]/20"
+            className="px-2.5 py-1 bg-white dark:bg-[#0a1329] hover:bg-gradient-to-r hover:from-[#0088ff] hover:to-[#0055ea] rounded-xl text-slate-800 dark:text-slate-200 hover:text-white transition font-medium border border-slate-200 dark:border-[#00d2ff]/20 shadow-2xs"
           >
             + دائرة محرك سيرفو مع أردوينو
           </button>
@@ -673,11 +756,11 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
       </div>
 
       {/* Integrated Live Voltmeter & Ammeter Instrument HUD Panel */}
-      <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 p-3.5 rounded-2xl border-2 border-amber-500/40 shadow-xl flex flex-col md:flex-row items-center justify-between gap-4 text-xs">
+      <div className="bg-slate-50 dark:bg-gradient-to-r dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 p-3.5 rounded-2xl border-2 border-amber-400/70 dark:border-amber-500/40 shadow-md flex flex-col md:flex-row items-center justify-between gap-4 text-xs">
         {/* Left: Voltmeter & Ammeter 7-Segment Displays */}
         <div className="flex items-center gap-4 flex-wrap">
           {/* Voltmeter Display */}
-          <div className="bg-black/90 px-3.5 py-2 rounded-xl border border-amber-500/60 shadow-inner flex items-center gap-3">
+          <div className="bg-slate-900 px-3.5 py-2 rounded-xl border border-amber-500/60 shadow-inner flex items-center gap-3">
             <div className="flex items-center gap-1.5 text-amber-400">
               <Gauge className="w-4 h-4" />
               <span className="font-bold text-[11px]">فولتميتر الجهد (V):</span>
@@ -689,7 +772,7 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
           </div>
 
           {/* Ammeter Display */}
-          <div className="bg-black/90 px-3.5 py-2 rounded-xl border border-emerald-500/60 shadow-inner flex items-center gap-3">
+          <div className="bg-slate-900 px-3.5 py-2 rounded-xl border border-emerald-500/60 shadow-inner flex items-center gap-3">
             <div className="flex items-center gap-1.5 text-emerald-400">
               <Activity className="w-4 h-4" />
               <span className="font-bold text-[11px]">أميتر التيار (I):</span>
@@ -701,21 +784,20 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
           </div>
 
           {/* Probe Nodes Connection Label */}
-          <div className="hidden lg:flex flex-col text-[10px] text-slate-300 font-mono">
+          <div className="hidden lg:flex flex-col text-[10px] text-slate-600 dark:text-slate-300 font-mono">
             <span className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-red-500 inline-block" />
-              المجس (+): <strong className="text-white">{redPort ? redPort.name : 'غير محدد'}</strong>
+              المجس (+): <strong className="text-slate-900 dark:text-white">{redPort ? redPort.name : 'غير محدد'}</strong>
             </span>
             <span className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-slate-400 inline-block" />
-              المجس (-): <strong className="text-white">{blackPort ? blackPort.name : 'غير محدد'}</strong>
+              المجس (-): <strong className="text-slate-900 dark:text-white">{blackPort ? blackPort.name : 'غير محدد'}</strong>
             </span>
           </div>
         </div>
 
         {/* Right: Quick Probe Tools & Snapping Buttons */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          {/* Active Tool Selectors */}
           <button
             onClick={() => {
               setPendingPort(null);
@@ -723,8 +805,8 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
             }}
             className={`px-2.5 py-1.5 rounded-xl font-bold flex items-center gap-1 transition text-xs ${
               activeTool === 'probe_red'
-                ? 'bg-red-600 text-white ring-2 ring-white scale-105'
-                : 'bg-slate-800 text-red-300 hover:bg-slate-700'
+                ? 'bg-red-600 text-white ring-2 ring-red-300 scale-105'
+                : 'bg-rose-50 dark:bg-slate-800 text-rose-700 dark:text-red-300 border border-rose-200 dark:border-transparent hover:bg-rose-100 dark:hover:bg-slate-700'
             }`}
             title="انقر على أي منفذ لتثبيت المجس الأحمر (+)"
           >
@@ -739,8 +821,8 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
             }}
             className={`px-2.5 py-1.5 rounded-xl font-bold flex items-center gap-1 transition text-xs ${
               activeTool === 'probe_black'
-                ? 'bg-slate-700 text-white ring-2 ring-white scale-105'
-                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                ? 'bg-slate-800 text-white ring-2 ring-blue-400 scale-105'
+                : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700'
             }`}
             title="انقر على أي منفذ لتثبيت المجس الأسود (COM)"
           >
@@ -748,14 +830,13 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
             <span>نقل مجس (-) الأسود</span>
           </button>
 
-          {/* Quick presets for measuring */}
           <button
             onClick={() => {
               setRedProbePortId('led_1_anode');
               setBlackProbePortId('led_1_cathode');
               setActiveTool('wire');
             }}
-            className="px-2 py-1.5 bg-slate-900 hover:bg-amber-600 rounded-lg text-slate-300 hover:text-white transition text-[11px] font-medium"
+            className="px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-transparent hover:bg-amber-500 rounded-lg text-slate-700 dark:text-slate-300 hover:text-white transition text-[11px] font-medium"
           >
             قياس الدايود LED
           </button>
@@ -766,7 +847,7 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
               setBlackProbePortId('r_1_p2');
               setActiveTool('wire');
             }}
-            className="px-2 py-1.5 bg-slate-900 hover:bg-amber-600 rounded-lg text-slate-300 hover:text-white transition text-[11px] font-medium"
+            className="px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-transparent hover:bg-amber-500 rounded-lg text-slate-700 dark:text-slate-300 hover:text-white transition text-[11px] font-medium"
           >
             قياس المقاومة R1
           </button>
@@ -777,7 +858,7 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
               setBlackProbePortId('ard_1_gnd_1');
               setActiveTool('wire');
             }}
-            className="px-2 py-1.5 bg-slate-900 hover:bg-amber-600 rounded-lg text-slate-300 hover:text-white transition text-[11px] font-medium"
+            className="px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-transparent hover:bg-amber-500 rounded-lg text-slate-700 dark:text-slate-300 hover:text-white transition text-[11px] font-medium"
           >
             قياس 5V / GND
           </button>
@@ -786,9 +867,9 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
 
       {/* Tool Tip Notice if in Probe Placement Mode */}
       {activeTool !== 'wire' && (
-        <div className="bg-amber-950/80 border border-amber-500/60 p-2.5 rounded-xl text-xs flex items-center justify-between text-amber-200 animate-pulse">
+        <div className="bg-amber-50 dark:bg-amber-950/80 border border-amber-400 dark:border-amber-500/60 p-2.5 rounded-xl text-xs flex items-center justify-between text-amber-900 dark:text-amber-200 animate-pulse">
           <div className="flex items-center gap-2">
-            <Info className="w-4 h-4 text-amber-400 shrink-0" />
+            <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>
               {activeTool === 'probe_red' 
                 ? 'انقر على أي منفذ باللوحة لتثبيت مجس الفولتميتر الأحمر (+) وقياس جهده!' 
@@ -797,7 +878,7 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
           </div>
           <button
             onClick={() => setActiveTool('wire')}
-            className="px-2 py-0.5 bg-amber-900 hover:bg-amber-800 text-white rounded text-[11px] font-bold"
+            className="px-2 py-0.5 bg-amber-600 hover:bg-amber-700 text-white rounded text-[11px] font-bold"
           >
             إلغاء (رجوع لرسم الأسلاك)
           </button>
@@ -806,11 +887,11 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
 
       {/* Pending Port Tip Bar */}
       {pendingPort && (
-        <div className="bg-[#0e2554] border border-[#00d2ff]/60 p-2.5 rounded-2xl text-xs flex items-center justify-between text-[#00d2ff] animate-pulse shadow-lg">
+        <div className="bg-blue-50 dark:bg-[#0e2554] border border-blue-400 dark:border-[#00d2ff]/60 p-2.5 rounded-2xl text-xs flex items-center justify-between text-blue-800 dark:text-[#00d2ff] animate-pulse shadow-sm">
           <div className="flex items-center gap-2">
-            <Info className="w-4 h-4 text-[#fbbf24] shrink-0" />
+            <Info className="w-4 h-4 text-amber-600 dark:text-[#fbbf24] shrink-0" />
             <span>
-              تم اختيار المنفذ: <strong className="text-white font-mono">{pendingPort.name}</strong>. انقر الآن على المنفذ الآخر لربط السلك!
+              تم اختيار المنفذ: <strong className="text-slate-950 dark:text-white font-mono">{pendingPort.name}</strong>. انقر الآن على المنفذ الآخر لربط السلك!
             </span>
           </div>
           <button
@@ -823,7 +904,7 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
       )}
 
       {/* Main Interactive Workbench Canvas (Relative Container) */}
-      <div className="w-full overflow-x-auto rounded-2xl border-2 border-slate-800 shadow-inner bg-slate-950 no-scrollbar">
+      <div className="w-full overflow-x-auto rounded-2xl border-2 border-slate-300 dark:border-slate-800 shadow-inner bg-slate-100 dark:bg-slate-950 no-scrollbar">
         <div
           ref={containerRef}
           onMouseMove={handleMouseMove}
@@ -835,7 +916,7 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
             minWidth: '1020px',
             height: zoom !== 1 ? `${Math.round(620 * zoom)}px` : '620px'
           }}
-          className="h-[620px] bg-slate-950 relative overflow-hidden cursor-crosshair select-none"
+          className="h-[620px] bg-slate-100 dark:bg-slate-950 relative overflow-hidden cursor-crosshair select-none"
         >
         {/* Subtle Canvas Grid Background */}
         <div className="absolute inset-0 bg-grid-pattern opacity-30 pointer-events-none" />
@@ -1151,14 +1232,14 @@ export const InteractiveBreadboard: React.FC<InteractiveBreadboardProps> = ({
       </div>
 
       {/* Guide Banner */}
-      <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-xs text-slate-300 flex flex-col md:flex-row items-center justify-between gap-3">
+      <div className="bg-slate-50 dark:bg-slate-950 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 flex flex-col md:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+          <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
           <span>
             <strong>طريقة التوصيل:</strong> انقر على أي منفذ ملون (مثلاً منفذ 5V بالأردوينو)، ثم انقر على المنفذ الهدف (طرف المقاومة أو ثقب البورد) لإنشاء السلك فورياً! انقر على أي سلك لحذفه.
           </span>
         </div>
-        <div className="flex items-center gap-2 font-mono text-[11px] text-slate-400">
+        <div className="flex items-center gap-2 font-mono text-[11px] text-slate-600 dark:text-slate-400">
           <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-500"></span> VCC (5V)</span>
           <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-slate-900 border border-blue-400"></span> GND</span>
           <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Signal (إشارة)</span>

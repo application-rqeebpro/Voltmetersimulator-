@@ -62,52 +62,52 @@ export const ScienceCalculators: React.FC = () => {
   const pneuForceN = (pneuPressBar * 100000 * Math.PI * Math.pow(pneuDiameterMm / 1000, 2)) / 4;
 
   return (
-    <div className="bg-slate-900 border border-slate-700/80 rounded-2xl p-5 shadow-2xl flex flex-col gap-5 text-slate-100 font-sans">
+    <div className="bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700/80 rounded-2xl p-5 shadow-xl flex flex-col gap-5 text-slate-900 dark:text-slate-100 font-sans">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-800 pb-3 gap-3">
+      <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 gap-3">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/30">
+          <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/30">
             <Calculator className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-100">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
               حاسبة ومعادلات الميكاترونكس العلمية (Mechatronics Science Suite)
             </h3>
-            <span className="text-xs text-indigo-400 font-mono">
+            <span className="text-xs text-indigo-600 dark:text-indigo-400 font-mono">
               Engineering Calculations • Formulas & Theoretical Verification
             </span>
           </div>
         </div>
 
         {/* Tab Buttons */}
-        <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs overflow-x-auto">
+        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs overflow-x-auto">
           <button
             onClick={() => setActiveTab('resistor')}
-            className={`px-3 py-1.5 rounded-lg transition font-medium ${activeTab === 'resistor' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-400 hover:text-white'}`}
+            className={`px-3 py-1.5 rounded-lg transition font-medium whitespace-nowrap ${activeTab === 'resistor' ? 'bg-indigo-600 text-white font-bold shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
           >
             ألوان المقاومات
           </button>
           <button
             onClick={() => setActiveTab('ohm')}
-            className={`px-3 py-1.5 rounded-lg transition font-medium ${activeTab === 'ohm' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-400 hover:text-white'}`}
+            className={`px-3 py-1.5 rounded-lg transition font-medium whitespace-nowrap ${activeTab === 'ohm' ? 'bg-indigo-600 text-white font-bold shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
           >
             قانون أوم والقدرة
           </button>
           <button
             onClick={() => setActiveTab('filter')}
-            className={`px-3 py-1.5 rounded-lg transition font-medium ${activeTab === 'filter' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-400 hover:text-white'}`}
+            className={`px-3 py-1.5 rounded-lg transition font-medium whitespace-nowrap ${activeTab === 'filter' ? 'bg-indigo-600 text-white font-bold shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
           >
             تردد مرشح RC
           </button>
           <button
             onClick={() => setActiveTab('gears')}
-            className={`px-3 py-1.5 rounded-lg transition font-medium ${activeTab === 'gears' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-400 hover:text-white'}`}
+            className={`px-3 py-1.5 rounded-lg transition font-medium whitespace-nowrap ${activeTab === 'gears' ? 'bg-indigo-600 text-white font-bold shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
           >
             نسب المسننات والعزم
           </button>
           <button
             onClick={() => setActiveTab('pneumatic')}
-            className={`px-3 py-1.5 rounded-lg transition font-medium ${activeTab === 'pneumatic' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-400 hover:text-white'}`}
+            className={`px-3 py-1.5 rounded-lg transition font-medium whitespace-nowrap ${activeTab === 'pneumatic' ? 'bg-indigo-600 text-white font-bold shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
           >
             القوة النيوماتيكية
           </button>
@@ -116,14 +116,14 @@ export const ScienceCalculators: React.FC = () => {
 
       {/* Calculator Body */}
       {activeTab === 'resistor' && (
-        <div className="bg-slate-950 p-5 rounded-xl border border-slate-800 flex flex-col gap-5">
+        <div className="bg-slate-50 dark:bg-slate-950 p-5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col gap-5">
           {/* Resistor Graphic */}
-          <div className="flex flex-col items-center justify-center p-6 bg-slate-900 rounded-xl border border-slate-800">
-            <div className="relative flex items-center justify-center w-80 h-16">
+          <div className="flex flex-col items-center justify-center p-6 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="relative flex items-center justify-center w-80 max-w-full h-16">
               {/* Resistor Leads */}
               <div className="absolute w-full h-2 bg-slate-400 rounded-full" />
               {/* Resistor Body */}
-              <div className="w-56 h-12 bg-amber-100 rounded-2xl border-2 border-amber-300 relative z-10 flex items-center justify-around px-6 shadow-xl">
+              <div className="w-56 h-12 bg-amber-100 rounded-2xl border-2 border-amber-300 relative z-10 flex items-center justify-around px-6 shadow-md">
                 {/* Band 1 */}
                 <div className="w-4 h-full rounded" style={{ backgroundColor: COLOR_CODES[b1].color }} />
                 {/* Band 2 */}
@@ -137,19 +137,19 @@ export const ScienceCalculators: React.FC = () => {
 
             {/* Value Display */}
             <div className="text-center mt-4">
-              <span className="text-3xl font-black font-mono text-amber-400">{formatOhms(resVal)}</span>
-              <span className="text-sm font-mono text-slate-400 ml-2">±{resTolerance}%</span>
+              <span className="text-3xl font-black font-mono text-amber-600 dark:text-amber-400">{formatOhms(resVal)}</span>
+              <span className="text-sm font-mono text-slate-600 dark:text-slate-400 ml-2">±{resTolerance}%</span>
             </div>
           </div>
 
           {/* Color Selector Controls */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
             <div>
-              <span className="font-bold text-slate-300 block mb-1">الشريط الأول (Digit 1):</span>
+              <span className="font-bold text-slate-700 dark:text-slate-300 block mb-1">الشريط الأول (Digit 1):</span>
               <select
                 value={b1}
                 onChange={(e) => setB1(parseInt(e.target.value))}
-                className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-lg p-2 text-slate-800 dark:text-slate-200"
               >
                 {COLOR_CODES.slice(1, 10).map((c, i) => (
                   <option key={i + 1} value={i + 1}>{c.name}</option>
@@ -158,11 +158,11 @@ export const ScienceCalculators: React.FC = () => {
             </div>
 
             <div>
-              <span className="font-bold text-slate-300 block mb-1">الشريط الثاني (Digit 2):</span>
+              <span className="font-bold text-slate-700 dark:text-slate-300 block mb-1">الشريط الثاني (Digit 2):</span>
               <select
                 value={b2}
                 onChange={(e) => setB2(parseInt(e.target.value))}
-                className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-lg p-2 text-slate-800 dark:text-slate-200"
               >
                 {COLOR_CODES.slice(0, 10).map((c, i) => (
                   <option key={i} value={i}>{c.name}</option>
@@ -171,11 +171,11 @@ export const ScienceCalculators: React.FC = () => {
             </div>
 
             <div>
-              <span className="font-bold text-slate-300 block mb-1">شريط الضرب (Multiplier):</span>
+              <span className="font-bold text-slate-700 dark:text-slate-300 block mb-1">شريط الضرب (Multiplier):</span>
               <select
                 value={b3}
                 onChange={(e) => setB3(parseInt(e.target.value))}
-                className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-lg p-2 text-slate-800 dark:text-slate-200"
               >
                 {COLOR_CODES.map((c, i) => (
                   <option key={i} value={i}>{c.name} (x{c.mult})</option>
@@ -184,11 +184,11 @@ export const ScienceCalculators: React.FC = () => {
             </div>
 
             <div>
-              <span className="font-bold text-slate-300 block mb-1">نسبة التفاوت (Tolerance):</span>
+              <span className="font-bold text-slate-700 dark:text-slate-300 block mb-1">نسبة التفاوت (Tolerance):</span>
               <select
                 value={tol}
                 onChange={(e) => setTol(parseInt(e.target.value))}
-                className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-lg p-2 text-slate-800 dark:text-slate-200"
               >
                 <option value={10}>ذهبي (±5%)</option>
                 <option value={11}>فضي (±10%)</option>
@@ -201,13 +201,13 @@ export const ScienceCalculators: React.FC = () => {
       )}
 
       {activeTab === 'ohm' && (
-        <div className="bg-slate-950 p-5 rounded-xl border border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+        <div className="bg-slate-50 dark:bg-slate-950 p-5 rounded-xl border border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
           <div className="space-y-4">
-            <h4 className="font-bold text-slate-200 text-sm">مدخلات قانون أوم (V = I × R):</h4>
+            <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm">مدخلات قانون أوم (V = I × R):</h4>
             <div>
-              <div className="flex justify-between text-slate-300 mb-1">
+              <div className="flex justify-between text-slate-700 dark:text-slate-300 mb-1">
                 <span>فرق الجهد (Voltage V):</span>
-                <span className="font-mono text-amber-400 font-bold">{ohmV} V</span>
+                <span className="font-mono text-amber-600 dark:text-amber-400 font-bold">{ohmV} V</span>
               </div>
               <input
                 type="range"
@@ -215,14 +215,14 @@ export const ScienceCalculators: React.FC = () => {
                 max="48"
                 value={ohmV}
                 onChange={(e) => setOhmV(parseFloat(e.target.value))}
-                className="w-full accent-amber-500 h-1.5 bg-slate-800 rounded cursor-pointer"
+                className="w-full accent-amber-500 h-1.5 bg-slate-200 dark:bg-slate-800 rounded cursor-pointer"
               />
             </div>
 
             <div>
-              <div className="flex justify-between text-slate-300 mb-1">
+              <div className="flex justify-between text-slate-700 dark:text-slate-300 mb-1">
                 <span>المقاومة (Resistance R):</span>
-                <span className="font-mono text-cyan-400 font-bold">{ohmR} Ω</span>
+                <span className="font-mono text-cyan-600 dark:text-cyan-400 font-bold">{ohmR} Ω</span>
               </div>
               <input
                 type="range"
@@ -231,21 +231,21 @@ export const ScienceCalculators: React.FC = () => {
                 step="10"
                 value={ohmR}
                 onChange={(e) => setOhmR(parseFloat(e.target.value))}
-                className="w-full accent-cyan-500 h-1.5 bg-slate-800 rounded cursor-pointer"
+                className="w-full accent-cyan-500 h-1.5 bg-slate-200 dark:bg-slate-800 rounded cursor-pointer"
               />
             </div>
           </div>
 
-          <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-col justify-around gap-2 font-mono">
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col justify-around gap-2 font-mono shadow-sm">
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">شدة التيار المار (I):</span>
-              <span className="text-lg font-bold text-emerald-400">{(ohmI * 1000).toFixed(2)} mA ({ohmI.toFixed(4)} A)</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans">شدة التيار المار (I):</span>
+              <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{(ohmI * 1000).toFixed(2)} mA ({ohmI.toFixed(4)} A)</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">القدرة الكهربائية المبددة (P):</span>
-              <span className="text-lg font-bold text-rose-400">{ohmP.toFixed(3)} W</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans">القدرة الكهربائية المبددة (P):</span>
+              <span className="text-lg font-bold text-rose-600 dark:text-rose-400">{ohmP.toFixed(3)} W</span>
             </div>
-            <div className="text-[11px] text-slate-500 font-sans border-t border-slate-800 pt-2">
+            <div className="text-[11px] text-slate-500 font-sans border-t border-slate-200 dark:border-slate-800 pt-2">
               * ينصح باختيار مقاومة قدرة لا تقل عن {(ohmP * 1.5).toFixed(2)}W لتجنب الاحتراق الحراري.
             </div>
           </div>
@@ -253,13 +253,13 @@ export const ScienceCalculators: React.FC = () => {
       )}
 
       {activeTab === 'filter' && (
-        <div className="bg-slate-950 p-5 rounded-xl border border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+        <div className="bg-slate-50 dark:bg-slate-950 p-5 rounded-xl border border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
           <div className="space-y-4">
-            <h4 className="font-bold text-slate-200 text-sm">مرشح التمرير المنخفض RC (Low-Pass Filter):</h4>
+            <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm">مرشح التمرير المنخفض RC (Low-Pass Filter):</h4>
             <div>
-              <div className="flex justify-between text-slate-300 mb-1">
+              <div className="flex justify-between text-slate-700 dark:text-slate-300 mb-1">
                 <span>المقاومة (R):</span>
-                <span className="font-mono text-indigo-400 font-bold">{filterR} kΩ</span>
+                <span className="font-mono text-indigo-600 dark:text-indigo-400 font-bold">{filterR} kΩ</span>
               </div>
               <input
                 type="range"
@@ -267,14 +267,14 @@ export const ScienceCalculators: React.FC = () => {
                 max="100"
                 value={filterR}
                 onChange={(e) => setFilterR(parseFloat(e.target.value))}
-                className="w-full accent-indigo-500 h-1.5 bg-slate-800 rounded cursor-pointer"
+                className="w-full accent-indigo-500 h-1.5 bg-slate-200 dark:bg-slate-800 rounded cursor-pointer"
               />
             </div>
 
             <div>
-              <div className="flex justify-between text-slate-300 mb-1">
+              <div className="flex justify-between text-slate-700 dark:text-slate-300 mb-1">
                 <span>المكثف (C):</span>
-                <span className="font-mono text-cyan-400 font-bold">{filterC} nF</span>
+                <span className="font-mono text-cyan-600 dark:text-cyan-400 font-bold">{filterC} nF</span>
               </div>
               <input
                 type="range"
@@ -283,84 +283,84 @@ export const ScienceCalculators: React.FC = () => {
                 step="10"
                 value={filterC}
                 onChange={(e) => setFilterC(parseFloat(e.target.value))}
-                className="w-full accent-cyan-500 h-1.5 bg-slate-800 rounded cursor-pointer"
+                className="w-full accent-cyan-500 h-1.5 bg-slate-200 dark:bg-slate-800 rounded cursor-pointer"
               />
             </div>
           </div>
 
-          <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-col justify-around gap-2 font-mono">
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col justify-around gap-2 font-mono shadow-sm">
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">تردد القطع (-3dB Cutoff fc):</span>
-              <span className="text-xl font-bold text-indigo-400">{filterFc.toFixed(1)} Hz</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans">تردد القطع (-3dB Cutoff fc):</span>
+              <span className="text-xl font-bold text-indigo-600 dark:text-indigo-400">{filterFc.toFixed(1)} Hz</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">الثابت الزمني (τ = R × C):</span>
-              <span className="text-base font-bold text-emerald-400">{((filterR * 1000) * (filterC * 1e-9) * 1000).toFixed(2)} ms</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans">الثابت الزمني (τ = R × C):</span>
+              <span className="text-base font-bold text-emerald-600 dark:text-emerald-400">{((filterR * 1000) * (filterC * 1e-9) * 1000).toFixed(2)} ms</span>
             </div>
           </div>
         </div>
       )}
 
       {activeTab === 'gears' && (
-        <div className="bg-slate-950 p-5 rounded-xl border border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+        <div className="bg-slate-50 dark:bg-slate-950 p-5 rounded-xl border border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
           <div className="space-y-3">
-            <h4 className="font-bold text-slate-200 text-sm">مجموعة المسننات (Gear Train Ratio):</h4>
+            <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm">مجموعة المسننات (Gear Train Ratio):</h4>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <span className="text-slate-400">أسنان القائد N1:</span>
+                <span className="text-slate-600 dark:text-slate-400 block mb-1">أسنان القائد N1:</span>
                 <input
                   type="number"
                   value={n1}
                   onChange={(e) => setN1(parseInt(e.target.value) || 1)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded p-1.5 text-white font-mono"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded p-1.5 text-slate-900 dark:text-white font-mono"
                 />
               </div>
               <div>
-                <span className="text-slate-400">أسنان المنقاد N2:</span>
+                <span className="text-slate-600 dark:text-slate-400 block mb-1">أسنان المنقاد N2:</span>
                 <input
                   type="number"
                   value={n2}
                   onChange={(e) => setN2(parseInt(e.target.value) || 1)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded p-1.5 text-white font-mono"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded p-1.5 text-slate-900 dark:text-white font-mono"
                 />
               </div>
             </div>
             <div>
-              <span className="text-slate-400">سرعة محرك الدخل (RPM):</span>
+              <span className="text-slate-600 dark:text-slate-400 block mb-1">سرعة محرك الدخل (RPM):</span>
               <input
                 type="number"
                 value={rpmIn}
                 onChange={(e) => setRpmIn(parseFloat(e.target.value) || 0)}
-                className="w-full bg-slate-900 border border-slate-800 rounded p-1.5 text-white font-mono"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded p-1.5 text-slate-900 dark:text-white font-mono"
               />
             </div>
           </div>
 
-          <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-col justify-around gap-2 font-mono">
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col justify-around gap-2 font-mono shadow-sm">
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">نسبة التخفيض (Gear Ratio):</span>
-              <span className="text-lg font-bold text-amber-400">{gearRatio.toFixed(2)} : 1</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans">نسبة التخفيض (Gear Ratio):</span>
+              <span className="text-lg font-bold text-amber-600 dark:text-amber-400">{gearRatio.toFixed(2)} : 1</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">سرعة الخرج المنخفضة:</span>
-              <span className="text-lg font-bold text-cyan-400">{rpmOut.toFixed(1)} RPM</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans">سرعة الخرج المنخفضة:</span>
+              <span className="text-lg font-bold text-cyan-600 dark:text-cyan-400">{rpmOut.toFixed(1)} RPM</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">عزم الخرج المضاعف (كفاءة 90%):</span>
-              <span className="text-lg font-bold text-emerald-400">{torqueOut.toFixed(2)} N·m</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans">عزم الخرج المضاعف (كفاءة 90%):</span>
+              <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{torqueOut.toFixed(2)} N·m</span>
             </div>
           </div>
         </div>
       )}
 
       {activeTab === 'pneumatic' && (
-        <div className="bg-slate-950 p-5 rounded-xl border border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+        <div className="bg-slate-50 dark:bg-slate-950 p-5 rounded-xl border border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
           <div className="space-y-4">
-            <h4 className="font-bold text-slate-200 text-sm">القوة النيوماتيكية (F = P × A):</h4>
+            <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm">القوة النيوماتيكية (F = P × A):</h4>
             <div>
-              <div className="flex justify-between text-slate-300 mb-1">
+              <div className="flex justify-between text-slate-700 dark:text-slate-300 mb-1">
                 <span>الضغط التشغيلي (Bar):</span>
-                <span className="font-mono text-blue-400 font-bold">{pneuPressBar} Bar</span>
+                <span className="font-mono text-blue-600 dark:text-blue-400 font-bold">{pneuPressBar} Bar</span>
               </div>
               <input
                 type="range"
@@ -368,14 +368,14 @@ export const ScienceCalculators: React.FC = () => {
                 max="10"
                 value={pneuPressBar}
                 onChange={(e) => setPneuPressBar(parseFloat(e.target.value))}
-                className="w-full accent-blue-500 h-1.5 bg-slate-800 rounded cursor-pointer"
+                className="w-full accent-blue-500 h-1.5 bg-slate-200 dark:bg-slate-800 rounded cursor-pointer"
               />
             </div>
 
             <div>
-              <div className="flex justify-between text-slate-300 mb-1">
+              <div className="flex justify-between text-slate-700 dark:text-slate-300 mb-1">
                 <span>قطر المكبس البستم (mm):</span>
-                <span className="font-mono text-cyan-400 font-bold">{pneuDiameterMm} mm</span>
+                <span className="font-mono text-cyan-600 dark:text-cyan-400 font-bold">{pneuDiameterMm} mm</span>
               </div>
               <input
                 type="range"
@@ -383,19 +383,19 @@ export const ScienceCalculators: React.FC = () => {
                 max="100"
                 value={pneuDiameterMm}
                 onChange={(e) => setPneuDiameterMm(parseInt(e.target.value))}
-                className="w-full accent-cyan-500 h-1.5 bg-slate-800 rounded cursor-pointer"
+                className="w-full accent-cyan-500 h-1.5 bg-slate-200 dark:bg-slate-800 rounded cursor-pointer"
               />
             </div>
           </div>
 
-          <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-col justify-around gap-2 font-mono">
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col justify-around gap-2 font-mono shadow-sm">
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">قوة الدفع النظرية (Force):</span>
-              <span className="text-2xl font-black text-rose-400">{pneuForceN.toFixed(1)} N</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans">قوة الدفع النظرية (Force):</span>
+              <span className="text-2xl font-black text-rose-600 dark:text-rose-400">{pneuForceN.toFixed(1)} N</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">القدرة على رفع حمولة:</span>
-              <span className="text-lg font-bold text-emerald-400">{(pneuForceN / 9.81).toFixed(1)} kg</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans">القدرة على رفع حمولة:</span>
+              <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{(pneuForceN / 9.81).toFixed(1)} kg</span>
             </div>
           </div>
         </div>

@@ -204,25 +204,25 @@ export const PIDControlLab: React.FC = () => {
   };
 
   return (
-    <div className="bg-[#0a1329] border-2 border-[#00d2ff]/30 rounded-3xl p-5 shadow-2xl flex flex-col gap-5 text-slate-100 font-sans">
+    <div className="bg-white dark:bg-[#0a1329] border-2 border-blue-200 dark:border-[#00d2ff]/30 rounded-3xl p-5 shadow-xl flex flex-col gap-5 text-slate-900 dark:text-slate-100 font-sans">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-[#00d2ff]/20 pb-3 gap-3">
+      <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-200 dark:border-[#00d2ff]/20 pb-3 gap-3">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl bg-[#0e2554] text-[#00d2ff] border border-[#00d2ff]/40 shadow-md">
-            <TrendingUp className="w-6 h-6 text-[#fbbf24]" />
+          <div className="p-2.5 rounded-2xl bg-blue-50 dark:bg-[#0e2554] text-blue-600 dark:text-[#00d2ff] border border-blue-200 dark:border-[#00d2ff]/40 shadow-sm">
+            <TrendingUp className="w-6 h-6 text-amber-500 dark:text-[#fbbf24]" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-white">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
               معمل التحكم الآلي وموالفة متحكم PID التفاعلي
             </h3>
-            <span className="text-xs text-[#00d2ff] font-mono">
+            <span className="text-xs text-blue-600 dark:text-[#00d2ff] font-mono">
               Proportional-Integral-Derivative Closed-Loop Step Response
             </span>
           </div>
         </div>
 
         {/* System Selector */}
-        <div className="flex items-center gap-1.5 bg-[#060c1d] p-1.5 rounded-2xl border border-[#00d2ff]/20 text-xs overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-[#060c1d] p-1.5 rounded-2xl border border-slate-200 dark:border-[#00d2ff]/20 text-xs overflow-x-auto no-scrollbar">
           {(
             [
               { id: 'motor', name: 'سرعة محرك DC' },
@@ -236,8 +236,8 @@ export const PIDControlLab: React.FC = () => {
               onClick={() => setParams(prev => ({ ...prev, systemType: sys.id }))}
               className={`px-3 py-1.5 rounded-xl transition font-medium whitespace-nowrap ${
                 params.systemType === sys.id
-                  ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white font-bold shadow-md ring-1 ring-[#00d2ff]'
-                  : 'text-slate-400 hover:text-white hover:bg-[#0a1329]'
+                  ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white font-bold shadow-md ring-1 ring-blue-400 dark:ring-[#00d2ff]'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-[#0a1329]'
               }`}
             >
               {sys.name}
@@ -251,14 +251,14 @@ export const PIDControlLab: React.FC = () => {
         {/* Step Response Canvas */}
         <div className="lg:col-span-2 flex flex-col gap-2">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-slate-300 flex items-center gap-1.5">
-              <Activity className="w-4 h-4 text-emerald-400" />
+            <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+              <Activity className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               منحنى الاستجابة الزمنية للخطوة (Live Step Response Graph)
             </span>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setDisturbance(25)}
-                className="px-2.5 py-1 bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/40 rounded-lg text-xs font-semibold flex items-center gap-1 transition"
+                className="px-2.5 py-1 bg-amber-50 dark:bg-amber-600/20 hover:bg-amber-100 dark:hover:bg-amber-600/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 rounded-lg text-xs font-semibold flex items-center gap-1 transition"
                 title="حقن اضطراب خارجي مفاجئ (Disturbance Rejection Test)"
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
@@ -267,7 +267,7 @@ export const PIDControlLab: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-xl overflow-hidden border-2 border-slate-800 shadow-inner bg-black relative">
+          <div className="rounded-xl overflow-hidden border-2 border-slate-300 dark:border-slate-800 shadow-inner bg-black relative">
             <canvas
               ref={canvasRef}
               width={640}
@@ -277,24 +277,24 @@ export const PIDControlLab: React.FC = () => {
           </div>
 
           {/* Performance Metrics Bar */}
-          <div className="grid grid-cols-4 gap-2 bg-slate-950 p-2.5 rounded-xl border border-slate-800 text-center font-mono">
-            <div className="p-1.5 bg-[#060c1d] rounded-xl border border-slate-800">
-              <div className="text-[10px] text-slate-400 font-sans">زمن الصعود (Rise Time Tr)</div>
-              <div className="text-sm font-bold text-[#00d2ff]">{metrics.riseTime} ثانية</div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 dark:bg-slate-950 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-center font-mono">
+            <div className="p-1.5 bg-white dark:bg-[#060c1d] rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 font-sans">زمن الصعود (Rise Time Tr)</div>
+              <div className="text-sm font-bold text-blue-600 dark:text-[#00d2ff]">{metrics.riseTime} ثانية</div>
             </div>
-            <div className="p-1.5 bg-slate-900 rounded-lg">
-              <div className="text-[10px] text-slate-400 font-sans">أقصى تجاوز (Overshoot Mp%)</div>
-              <div className={`text-sm font-bold ${metrics.overshoot > 20 ? 'text-rose-400' : 'text-emerald-400'}`}>
+            <div className="p-1.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-transparent shadow-sm">
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 font-sans">أقصى تجاوز (Overshoot Mp%)</div>
+              <div className={`text-sm font-bold ${metrics.overshoot > 20 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                 {metrics.overshoot}%
               </div>
             </div>
-            <div className="p-1.5 bg-slate-900 rounded-lg">
-              <div className="text-[10px] text-slate-400 font-sans">زمن الاستقرار (Settling Ts)</div>
-              <div className="text-sm font-bold text-cyan-400">{metrics.settlingTime} ثانية</div>
+            <div className="p-1.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-transparent shadow-sm">
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 font-sans">زمن الاستقرار (Settling Ts)</div>
+              <div className="text-sm font-bold text-cyan-600 dark:text-cyan-400">{metrics.settlingTime} ثانية</div>
             </div>
-            <div className="p-1.5 bg-slate-900 rounded-lg">
-              <div className="text-[10px] text-slate-400 font-sans">خطأ الحالة المستقرة (Ess)</div>
-              <div className={`text-sm font-bold ${metrics.steadyError < 1 ? 'text-emerald-400' : 'text-amber-400'}`}>
+            <div className="p-1.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-transparent shadow-sm">
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 font-sans">خطأ الحالة المستقرة (Ess)</div>
+              <div className={`text-sm font-bold ${metrics.steadyError < 1 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
                 {metrics.steadyError}
               </div>
             </div>
@@ -302,18 +302,18 @@ export const PIDControlLab: React.FC = () => {
         </div>
 
         {/* Physical System Live Visualizer */}
-        <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col justify-between gap-3">
-          <div className="border-b border-slate-800 pb-2">
-            <h4 className="text-xs font-bold text-slate-200">النموذج الفيزيائي الحي (Physical Actuator)</h4>
-            <span className="text-[10px] text-slate-400">مراقبة الاستجابة الميكانيكية المباشرة</span>
+        <div className="bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-3">
+          <div className="border-b border-slate-200 dark:border-slate-800 pb-2">
+            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">النموذج الفيزيائي الحي (Physical Actuator)</h4>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400">مراقبة الاستجابة الميكانيكية المباشرة</span>
           </div>
 
           {/* Physical Animation Box */}
-          <div className="h-44 bg-slate-900/80 rounded-xl border border-slate-800 flex items-center justify-center p-3 relative overflow-hidden">
+          <div className="h-44 bg-white dark:bg-slate-900/80 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center p-3 relative overflow-hidden shadow-inner">
             {params.systemType === 'motor' && (
               <div className="flex flex-col items-center gap-2">
                 <div
-                  className="w-24 h-24 rounded-full border-4 border-slate-600 bg-slate-800 flex items-center justify-center shadow-2xl relative transition-transform"
+                  className="w-24 h-24 rounded-full border-4 border-slate-400 dark:border-slate-600 bg-slate-800 flex items-center justify-center shadow-xl relative transition-transform"
                   style={{
                     transform: `rotate(${currentVal * 15}deg)`,
                   }}
@@ -323,10 +323,10 @@ export const PIDControlLab: React.FC = () => {
                   <div className="w-5 h-5 rounded-full bg-slate-950 border-2 border-emerald-500 absolute" />
                 </div>
                 <div className="text-center">
-                  <div className="text-xs font-mono text-emerald-400 font-bold">
+                  <div className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-bold">
                     {(currentVal * 25).toFixed(0)} RPM
                   </div>
-                  <div className="text-[10px] text-slate-400">سرعة العضو الدوار</div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">سرعة العضو الدوار</div>
                 </div>
               </div>
             )}
@@ -347,8 +347,8 @@ export const PIDControlLab: React.FC = () => {
                     }}
                   />
                 </div>
-                <div className="w-6 h-6 bg-slate-700 clip-triangle mt-1" />
-                <span className="text-[11px] font-mono text-[#00d2ff] mt-2 font-bold">
+                <div className="w-6 h-6 bg-slate-500 dark:bg-slate-700 clip-triangle mt-1" />
+                <span className="text-[11px] font-mono text-blue-600 dark:text-[#00d2ff] mt-2 font-bold">
                   موضع الكرة: {currentVal.toFixed(1)} cm
                 </span>
               </div>
@@ -356,16 +356,16 @@ export const PIDControlLab: React.FC = () => {
 
             {params.systemType === 'tank' && (
               <div className="flex flex-col items-center gap-2">
-                <div className="w-24 h-32 border-2 border-cyan-500/50 bg-slate-950 rounded-b-xl relative overflow-hidden">
+                <div className="w-24 h-32 border-2 border-cyan-500/60 bg-slate-100 dark:bg-slate-950 rounded-b-xl relative overflow-hidden">
                   <div
-                    className="w-full bg-cyan-500/40 absolute bottom-0 transition-all duration-100 border-t-2 border-cyan-400"
+                    className="w-full bg-cyan-500/40 absolute bottom-0 transition-all duration-100 border-t-2 border-cyan-500 dark:border-cyan-400"
                     style={{ height: `${Math.min(100, (currentVal / 100) * 100)}%` }}
                   />
-                  <div className="absolute inset-x-0 top-1 text-center text-[10px] font-mono text-cyan-300">
+                  <div className="absolute inset-x-0 top-1 text-center text-[10px] font-mono font-bold text-cyan-800 dark:text-cyan-300">
                     {currentVal.toFixed(1)}% ملء
                   </div>
                 </div>
-                <span className="text-[10px] text-slate-400">خزان سائل مع تحكم تدفق</span>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400">خزان سائل مع تحكم تدفق</span>
               </div>
             )}
 
@@ -379,8 +379,8 @@ export const PIDControlLab: React.FC = () => {
                 >
                   <div className="w-4 h-4 rounded-full bg-rose-400 absolute -top-2 -left-1.5 border border-white" />
                 </div>
-                <div className="w-20 h-3 bg-slate-700 rounded mt-1" />
-                <span className="text-[10px] font-mono text-rose-300 mt-1">
+                <div className="w-20 h-3 bg-slate-500 dark:bg-slate-700 rounded mt-1" />
+                <span className="text-[10px] font-mono text-rose-600 dark:text-rose-300 mt-1 font-bold">
                   زاوية الانحراف: {(currentVal - params.setpoint).toFixed(1)}°
                 </span>
               </div>
@@ -388,24 +388,24 @@ export const PIDControlLab: React.FC = () => {
           </div>
 
           {/* Ziegler-Nichols Presets */}
-          <div className="space-y-1.5 pt-1 border-t border-slate-800">
-            <span className="text-[11px] text-slate-400 font-semibold block">معايرة سريعة (Ziegler-Nichols Presets):</span>
+          <div className="space-y-1.5 pt-1 border-t border-slate-200 dark:border-slate-800">
+            <span className="text-[11px] text-slate-600 dark:text-slate-400 font-semibold block">معايرة سريعة (Ziegler-Nichols Presets):</span>
             <div className="grid grid-cols-3 gap-1">
               <button
                 onClick={() => applyPreset('balanced')}
-                className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-[10px] font-bold transition"
+                className="p-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent rounded text-[10px] font-bold transition shadow-xs"
               >
                 متوازن (Balanced)
               </button>
               <button
                 onClick={() => applyPreset('fast')}
-                className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-[10px] font-bold transition"
+                className="p-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent rounded text-[10px] font-bold transition shadow-xs"
               >
                 استجابة سريعة
               </button>
               <button
                 onClick={() => applyPreset('no_overshoot')}
-                className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-[10px] font-bold transition"
+                className="p-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent rounded text-[10px] font-bold transition shadow-xs"
               >
                 بدون تجاوز (No O/S)
               </button>
@@ -415,12 +415,12 @@ export const PIDControlLab: React.FC = () => {
       </div>
 
       {/* PID Tuning Sliders */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
         {/* Setpoint Slider */}
         <div className="space-y-1.5">
-          <div className="flex justify-between items-center text-slate-300">
-            <span className="font-bold text-yellow-400">القيمة المرجعية (Setpoint):</span>
-            <span className="font-mono text-yellow-300 font-bold">{params.setpoint}</span>
+          <div className="flex justify-between items-center text-slate-700 dark:text-slate-300">
+            <span className="font-bold text-amber-600 dark:text-yellow-400">القيمة المرجعية (Setpoint):</span>
+            <span className="font-mono text-amber-700 dark:text-yellow-300 font-bold">{params.setpoint}</span>
           </div>
           <input
             type="range"
@@ -429,16 +429,16 @@ export const PIDControlLab: React.FC = () => {
             step="5"
             value={params.setpoint}
             onChange={(e) => setParams(prev => ({ ...prev, setpoint: parseFloat(e.target.value) }))}
-            className="w-full accent-yellow-400 h-2 bg-slate-800 rounded cursor-pointer"
+            className="w-full accent-amber-500 h-2 bg-slate-200 dark:bg-slate-800 rounded cursor-pointer"
           />
           <span className="text-[10px] text-slate-500 block">القيمة الهدف المطلوب بلوغها</span>
         </div>
 
         {/* Kp Slider */}
         <div className="space-y-1.5">
-          <div className="flex justify-between items-center text-slate-300">
-            <span className="font-bold text-rose-400">الكسب التناسبي (Kp):</span>
-            <span className="font-mono text-rose-300 font-bold">{params.kp.toFixed(2)}</span>
+          <div className="flex justify-between items-center text-slate-700 dark:text-slate-300">
+            <span className="font-bold text-rose-600 dark:text-rose-400">الكسب التناسبي (Kp):</span>
+            <span className="font-mono text-rose-700 dark:text-rose-300 font-bold">{params.kp.toFixed(2)}</span>
           </div>
           <input
             type="range"
@@ -447,16 +447,16 @@ export const PIDControlLab: React.FC = () => {
             step="0.1"
             value={params.kp}
             onChange={(e) => setParams(prev => ({ ...prev, kp: parseFloat(e.target.value) }))}
-            className="w-full accent-rose-500 h-2 bg-slate-800 rounded cursor-pointer"
+            className="w-full accent-rose-500 h-2 bg-slate-200 dark:bg-slate-800 rounded cursor-pointer"
           />
           <span className="text-[10px] text-slate-500 block">يسرع زمن الصعود ويزيد التجاوز</span>
         </div>
 
         {/* Ki Slider */}
         <div className="space-y-1.5">
-          <div className="flex justify-between items-center text-slate-300">
-            <span className="font-bold text-emerald-400">الكسب التكاملي (Ki):</span>
-            <span className="font-mono text-emerald-300 font-bold">{params.ki.toFixed(2)}</span>
+          <div className="flex justify-between items-center text-slate-700 dark:text-slate-300">
+            <span className="font-bold text-emerald-600 dark:text-emerald-400">الكسب التكاملي (Ki):</span>
+            <span className="font-mono text-emerald-700 dark:text-emerald-300 font-bold">{params.ki.toFixed(2)}</span>
           </div>
           <input
             type="range"
@@ -465,16 +465,16 @@ export const PIDControlLab: React.FC = () => {
             step="0.1"
             value={params.ki}
             onChange={(e) => setParams(prev => ({ ...prev, ki: parseFloat(e.target.value) }))}
-            className="w-full accent-emerald-500 h-2 bg-slate-800 rounded cursor-pointer"
+            className="w-full accent-emerald-500 h-2 bg-slate-200 dark:bg-slate-800 rounded cursor-pointer"
           />
           <span className="text-[10px] text-slate-500 block">يلغي خطأ الحالة المستقرة (Steady Error)</span>
         </div>
 
         {/* Kd Slider */}
         <div className="space-y-1.5">
-          <div className="flex justify-between items-center text-slate-300">
-            <span className="font-bold text-cyan-400">الكسب التفاضلي (Kd):</span>
-            <span className="font-mono text-cyan-300 font-bold">{params.kd.toFixed(2)}</span>
+          <div className="flex justify-between items-center text-slate-700 dark:text-slate-300">
+            <span className="font-bold text-cyan-600 dark:text-cyan-400">الكسب التفاضلي (Kd):</span>
+            <span className="font-mono text-cyan-700 dark:text-cyan-300 font-bold">{params.kd.toFixed(2)}</span>
           </div>
           <input
             type="range"
@@ -483,7 +483,7 @@ export const PIDControlLab: React.FC = () => {
             step="0.1"
             value={params.kd}
             onChange={(e) => setParams(prev => ({ ...prev, kd: parseFloat(e.target.value) }))}
-            className="w-full accent-cyan-500 h-2 bg-slate-800 rounded cursor-pointer"
+            className="w-full accent-cyan-500 h-2 bg-slate-200 dark:bg-slate-800 rounded cursor-pointer"
           />
           <span className="text-[10px] text-slate-500 block">يكبح التذبذبات ويحسن الاستقرار</span>
         </div>

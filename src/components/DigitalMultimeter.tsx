@@ -336,35 +336,35 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
   const colorBands = getResistorColorBands(currentOhmsForColor);
 
   return (
-    <div className="w-full bg-[#0a1329]/95 border-2 border-[#00d2ff]/30 rounded-3xl p-4 sm:p-5 shadow-2xl text-slate-100 flex flex-col gap-4 font-sans select-none backdrop-blur-md">
+    <div className="w-full bg-white/95 dark:bg-[#0a1329]/95 border-2 border-slate-200 dark:border-[#00d2ff]/30 rounded-3xl p-4 sm:p-5 shadow-xl dark:shadow-2xl text-slate-900 dark:text-slate-100 flex flex-col gap-4 font-sans select-none backdrop-blur-md">
       
       {/* Top Banner & Tool Mode Selector */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#00d2ff]/20 pb-3 gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 dark:border-[#00d2ff]/20 pb-3 gap-2.5">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center text-[#040915] font-black shadow-lg shadow-amber-500/30">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center text-white dark:text-[#040915] font-black shadow-lg shadow-amber-500/25">
             <span className="text-base font-mono">Ω</span>
           </div>
           <div>
-            <h3 className="text-sm sm:text-base font-black text-white flex items-center gap-2">
+            <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
               <span>أداة قياس المقاومة والأفوميتر (Ohmmeter & DMM)</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-[#fbbf24] border border-amber-500/40">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-[#fbbf24] border border-amber-300 dark:border-amber-500/40">
                 فحص الدوائر المفتوحة
               </span>
             </h3>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-600 dark:text-slate-400">
               قياس المقاومات المعزولة، الدوائر المفتوحة (O.L)، وفحص كود الألوان مع ميزة الأمان لفصل الطاقة.
             </p>
           </div>
         </div>
 
         {/* View Switcher: Workbench vs Compact Meter */}
-        <div className="flex items-center gap-1.5 bg-[#040915] p-1 rounded-xl border border-slate-800 text-xs">
+        <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-[#040915] p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
           <button
             onClick={() => setActiveView('workbench')}
             className={`px-3 py-1.5 rounded-lg font-bold transition flex items-center gap-1.5 ${
               activeView === 'workbench'
-                ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-[#040915] shadow font-black'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-white dark:text-[#040915] shadow font-black'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -376,7 +376,7 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
             className={`px-3 py-1.5 rounded-lg font-bold transition flex items-center gap-1.5 ${
               activeView === 'compact'
                 ? 'bg-[#0088ff] text-white shadow font-black'
-                : 'text-slate-400 hover:text-white'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Maximize2 className="w-3.5 h-3.5" />
@@ -391,7 +391,7 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
         {/* ======================================================== */}
         {/* LEFT / COL 1: The Physical FLUKE 87V Digital Multimeter  */}
         {/* ======================================================== */}
-        <div className={`${activeView === 'workbench' ? 'lg:col-span-5' : 'w-full'} bg-amber-500/90 p-4 rounded-3xl border-4 border-amber-600 shadow-2xl text-slate-900 flex flex-col gap-3 font-sans`}>
+        <div className={`${activeView === 'workbench' ? 'lg:col-span-5' : 'w-full'} bg-amber-500/95 p-4 rounded-3xl border-4 border-amber-600 shadow-xl dark:shadow-2xl text-slate-900 flex flex-col gap-3 font-sans`}>
           
           {/* Brand & Fluke Banner */}
           <div className="flex items-center justify-between border-b-2 border-amber-600/40 pb-2">
@@ -600,30 +600,30 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
         {/* RIGHT / COL 2: Ohmmeter Testing Bench & Open Circuit     */}
         {/* ======================================================== */}
         {activeView === 'workbench' && (
-          <div className="lg:col-span-7 bg-[#070e1e] border-2 border-[#00d2ff]/25 rounded-3xl p-4 sm:p-5 flex flex-col gap-4 shadow-xl">
+          <div className="lg:col-span-7 bg-slate-50 dark:bg-[#070e1e] border-2 border-slate-200 dark:border-[#00d2ff]/25 rounded-3xl p-4 sm:p-5 flex flex-col gap-4 shadow-md dark:shadow-xl">
             
             {/* Header: Power-Off Golden Safety Interlock */}
             <div className={`p-3 rounded-2xl border flex flex-col sm:flex-row items-center justify-between gap-3 transition-all ${
               isPowerDisconnected
-                ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200'
-                : 'bg-rose-950/50 border-rose-500/60 text-rose-200'
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-500/40 text-emerald-900 dark:text-emerald-200'
+                : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-500/60 text-rose-900 dark:text-rose-200'
             }`}>
               <div className="flex items-center gap-2.5">
                 <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                  isPowerDisconnected ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-400 border border-rose-500/40 animate-pulse'
+                  isPowerDisconnected ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/40' : 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-500/40 animate-pulse'
                 }`}>
                   <Power className="w-4 h-4" />
                 </div>
                 <div>
                   <div className="text-xs font-black flex items-center gap-1.5">
                     <span>حالة مصدر الطاقة في الدائرة:</span>
-                    <span className={`px-2 py-0.2 rounded text-[10px] font-bold ${
-                      isPowerDisconnected ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/30 text-rose-300'
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                      isPowerDisconnected ? 'bg-emerald-200/70 dark:bg-emerald-500/20 text-emerald-900 dark:text-emerald-300' : 'bg-rose-200/80 dark:bg-rose-500/30 text-rose-900 dark:text-rose-300'
                     }`}>
                       {isPowerDisconnected ? '🔌 مفصولة تماماً (De-energized - آمن)' : '⚡ متصلة بجهد حي (12V Powered)'}
                     </span>
                   </div>
-                  <p className="text-[10px] opacity-80">
+                  <p className="text-[10px] opacity-85">
                     {isPowerDisconnected
                       ? 'قاعدة الأمان محققة: يمكن قياس المقاومة بدقة عبر حقن تيار الاختبار الداخلي للأوميتر.'
                       : 'تحذير هندسي: يمنع قياس المقاومة أثناء وجود جهد كهربائي لتجنب احتراق الأوميتر!'}
@@ -639,8 +639,8 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
                 }}
                 className={`w-full sm:w-auto px-3.5 py-1.5 rounded-xl text-xs font-black transition active:scale-95 shrink-0 ${
                   isPowerDisconnected
-                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
-                    : 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/40'
+                    ? 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700'
+                    : 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30'
                 }`}
               >
                 {isPowerDisconnected ? 'محاكاة توصيل الطاقة ⚡' : 'افصل الطاقة فوراً 🔌'}
@@ -649,13 +649,13 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
 
             {/* If Power Hazard Active, Show Major Alert */}
             {!isPowerDisconnected && (
-              <div className="p-3 bg-rose-950/70 border-2 border-rose-500 rounded-2xl flex items-start gap-2.5 text-xs text-rose-200 animate-in fade-in">
-                <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+              <div className="p-3 bg-rose-50 dark:bg-rose-950/70 border-2 border-rose-400 dark:border-rose-500 rounded-2xl flex items-start gap-2.5 text-xs text-rose-900 dark:text-rose-200 animate-in fade-in">
+                <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <span className="font-black text-rose-300 block">
+                  <span className="font-black text-rose-700 dark:text-rose-300 block">
                     ⚠️ تنبيه الأمان المخبري: لا يمكن للأوميتر قياس المقاومة والدائرة تحت الجهد!
                   </span>
-                  <p className="text-[11px] leading-relaxed text-rose-200/90">
+                  <p className="text-[11px] leading-relaxed text-rose-800 dark:text-rose-200/90">
                     يقيس الأوميتر المقاومة بحقن تيار اختبار داخلي صغير جداً وحساب نسبة الجهد. عند وجود مصدر طاقة خارجي (مثل بطارية 12V)، يتداخل الجهد الخارجي مما قد يؤدي لاحتراق فيوز الجهاز أو تلف دائرة القياس. افصل التغذية الكهربائية للقياس بأمان.
                   </p>
                 </div>
@@ -664,9 +664,9 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
 
             {/* Component Selection Tabs */}
             <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-300 flex items-center justify-between">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                 <span>المكون أو حالة الدائرة المراد قياسها:</span>
-                <span className="text-[10px] text-amber-400">انقر للاختبار الفوري</span>
+                <span className="text-[10px] text-amber-600 dark:text-amber-400">انقر للاختبار الفوري</span>
               </label>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -674,113 +674,113 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
                   onClick={() => setTestComponent('resistor_single')}
                   className={`p-2 rounded-xl border text-right transition flex flex-col gap-0.5 ${
                     testComponent === 'resistor_single'
-                      ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold'
-                      : 'bg-[#0a1329] border-slate-800 text-slate-300 hover:border-slate-700'
+                      ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-300 font-bold'
+                      : 'bg-white dark:bg-[#0a1329] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
                   <span className="text-[11px] font-bold">مقاومة معزولة R</span>
-                  <span className="text-[9px] text-slate-400">Single Resistor</span>
+                  <span className="text-[9px] text-slate-500 dark:text-slate-400">Single Resistor</span>
                 </button>
 
                 <button
                   onClick={() => setTestComponent('open_circuit')}
                   className={`p-2 rounded-xl border text-right transition flex flex-col gap-0.5 ${
                     testComponent === 'open_circuit'
-                      ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold'
-                      : 'bg-[#0a1329] border-slate-800 text-slate-300 hover:border-slate-700'
+                      ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-300 font-bold'
+                      : 'bg-white dark:bg-[#0a1329] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
                   <span className="text-[11px] font-bold">دائرة مفتوحة (O.L)</span>
-                  <span className="text-[9px] text-slate-400">Open Circuit / Air</span>
+                  <span className="text-[9px] text-slate-500 dark:text-slate-400">Open Circuit / Air</span>
                 </button>
 
                 <button
                   onClick={() => setTestComponent('potentiometer')}
                   className={`p-2 rounded-xl border text-right transition flex flex-col gap-0.5 ${
                     testComponent === 'potentiometer'
-                      ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold'
-                      : 'bg-[#0a1329] border-slate-800 text-slate-300 hover:border-slate-700'
+                      ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-300 font-bold'
+                      : 'bg-white dark:bg-[#0a1329] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
                   <span className="text-[11px] font-bold">مقاومة متغيرة Pot</span>
-                  <span className="text-[9px] text-slate-400">0 - 10 kΩ Variable</span>
+                  <span className="text-[9px] text-slate-500 dark:text-slate-400">0 - 10 kΩ Variable</span>
                 </button>
 
                 <button
                   onClick={() => setTestComponent('short_circuit')}
                   className={`p-2 rounded-xl border text-right transition flex flex-col gap-0.5 ${
                     testComponent === 'short_circuit'
-                      ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold'
-                      : 'bg-[#0a1329] border-slate-800 text-slate-300 hover:border-slate-700'
+                      ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-300 font-bold'
+                      : 'bg-white dark:bg-[#0a1329] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
                   <span className="text-[11px] font-bold">دائرة قصر (0 Ω)</span>
-                  <span className="text-[9px] text-slate-400">Short Wire •)))</span>
+                  <span className="text-[9px] text-slate-500 dark:text-slate-400">Short Wire •)))</span>
                 </button>
 
                 <button
                   onClick={() => setTestComponent('series_resistors')}
                   className={`p-2 rounded-xl border text-right transition flex flex-col gap-0.5 ${
                     testComponent === 'series_resistors'
-                      ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold'
-                      : 'bg-[#0a1329] border-slate-800 text-slate-300 hover:border-slate-700'
+                      ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-300 font-bold'
+                      : 'bg-white dark:bg-[#0a1329] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
                   <span className="text-[11px] font-bold">توصيل توالي R1+R2</span>
-                  <span className="text-[9px] text-slate-400">Series Combination</span>
+                  <span className="text-[9px] text-slate-500 dark:text-slate-400">Series Combination</span>
                 </button>
 
                 <button
                   onClick={() => setTestComponent('parallel_resistors')}
                   className={`p-2 rounded-xl border text-right transition flex flex-col gap-0.5 ${
                     testComponent === 'parallel_resistors'
-                      ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold'
-                      : 'bg-[#0a1329] border-slate-800 text-slate-300 hover:border-slate-700'
+                      ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-300 font-bold'
+                      : 'bg-white dark:bg-[#0a1329] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
                   <span className="text-[11px] font-bold">توصيل توازي R1||R2</span>
-                  <span className="text-[9px] text-slate-400">Parallel Combination</span>
+                  <span className="text-[9px] text-slate-500 dark:text-slate-400">Parallel Combination</span>
                 </button>
 
                 <button
                   onClick={() => setTestComponent('diode_junction')}
                   className={`p-2 rounded-xl border text-right transition flex flex-col gap-0.5 ${
                     testComponent === 'diode_junction'
-                      ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold'
-                      : 'bg-[#0a1329] border-slate-800 text-slate-300 hover:border-slate-700'
+                      ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-300 font-bold'
+                      : 'bg-white dark:bg-[#0a1329] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
                   <span className="text-[11px] font-bold">دايود سيلكون</span>
-                  <span className="text-[9px] text-slate-400">Diode PN Junction</span>
+                  <span className="text-[9px] text-slate-500 dark:text-slate-400">Diode PN Junction</span>
                 </button>
 
                 <button
                   onClick={() => setTestComponent('relay_coil')}
                   className={`p-2 rounded-xl border text-right transition flex flex-col gap-0.5 ${
                     testComponent === 'relay_coil'
-                      ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold'
-                      : 'bg-[#0a1329] border-slate-800 text-slate-300 hover:border-slate-700'
+                      ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-300 font-bold'
+                      : 'bg-white dark:bg-[#0a1329] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
                   <span className="text-[11px] font-bold">ملف ريليه (75 Ω)</span>
-                  <span className="text-[9px] text-slate-400">Relay Coil Test</span>
+                  <span className="text-[9px] text-slate-500 dark:text-slate-400">Relay Coil Test</span>
                 </button>
               </div>
             </div>
 
             {/* Interactive Component Controls & Visualizer */}
-            <div className="p-4 bg-[#0a1329] border border-[#00d2ff]/20 rounded-2xl space-y-3">
+            <div className="p-4 bg-white dark:bg-[#0a1329] border border-slate-200 dark:border-[#00d2ff]/20 rounded-2xl space-y-3 shadow-sm">
               
               {/* Resistor Selector & Color Bands */}
               {(testComponent === 'resistor_single' || testComponent === 'series_resistors' || testComponent === 'parallel_resistors') && (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-200">اختر قيمة المقاومة R1:</span>
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">اختر قيمة المقاومة R1:</span>
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => setIsCustomResistor(false)}
                         className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          !isCustomResistor ? 'bg-amber-500 text-slate-950 font-black' : 'text-slate-400 bg-slate-800'
+                          !isCustomResistor ? 'bg-amber-500 text-white dark:text-slate-950 font-black' : 'text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800'
                         }`}
                       >
                         قيم قياسية
@@ -788,7 +788,7 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
                       <button
                         onClick={() => setIsCustomResistor(true)}
                         className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          isCustomResistor ? 'bg-amber-500 text-slate-950 font-black' : 'text-slate-400 bg-slate-800'
+                          isCustomResistor ? 'bg-amber-500 text-white dark:text-slate-950 font-black' : 'text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800'
                         }`}
                       >
                         قيمة مخصصة
@@ -804,8 +804,8 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
                           onClick={() => setSelectedResistorValue(r.value)}
                           className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition ${
                             selectedResistorValue === r.value
-                              ? 'bg-amber-500 text-slate-950 shadow-md font-black'
-                              : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                              ? 'bg-amber-500 text-white dark:text-slate-950 shadow-md font-black'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                           }`}
                         >
                           {r.name}
@@ -821,20 +821,20 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
                         value={customResValue}
                         onChange={(e) => setCustomResValue(e.target.value)}
                         placeholder="أدخل قيمة المقاومة بالأوم"
-                        className="w-full px-3 py-1.5 bg-[#040915] border border-slate-700 rounded-xl text-xs font-mono text-amber-300 focus:border-amber-400 focus:outline-none"
+                        className="w-full px-3 py-1.5 bg-slate-50 dark:bg-[#040915] border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono text-amber-700 dark:text-amber-300 focus:border-amber-500 focus:outline-none"
                       />
-                      <span className="text-xs font-bold text-slate-300">أوم (Ω)</span>
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300">أوم (Ω)</span>
                     </div>
                   )}
 
                   {/* Secondary Resistor Selector for Series / Parallel */}
                   {(testComponent === 'series_resistors' || testComponent === 'parallel_resistors') && (
-                    <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-xs">
-                      <span className="text-slate-300">المقاومة الثانية R2:</span>
+                    <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+                      <span className="text-slate-700 dark:text-slate-300">المقاومة الثانية R2:</span>
                       <select
                         value={resistor2Value}
                         onChange={(e) => setResistor2Value(parseInt(e.target.value))}
-                        className="px-2.5 py-1 bg-[#040915] border border-slate-700 rounded-lg text-xs font-mono text-amber-300"
+                        className="px-2.5 py-1 bg-slate-50 dark:bg-[#040915] border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono text-amber-700 dark:text-amber-300"
                       >
                         <option value={220}>220 Ω</option>
                         <option value={330}>330 Ω</option>
@@ -848,7 +848,7 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
 
                   {/* Visual 4-Band Resistor Drawing */}
                   {colorBands && (
-                    <div className="p-3 bg-[#040915] rounded-xl border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="p-3 bg-slate-100 dark:bg-[#040915] rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
                         {/* Resistor Lead Wire Left */}
                         <div className="w-6 h-0.5 bg-slate-400" />
@@ -868,15 +868,15 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
                       </div>
 
                       {/* Color Bands Legend */}
-                      <div className="text-[10px] text-slate-300 flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-amber-400">أكواد الألوان:</span>
-                        <span className="px-1.5 py-0.5 rounded bg-slate-800 font-mono" style={{ color: colorBands.band1.hex === '#0f172a' ? '#fff' : colorBands.band1.hex }}>{colorBands.band1.name}</span>
+                      <div className="text-[10px] text-slate-700 dark:text-slate-300 flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-amber-700 dark:text-amber-400">أكواد الألوان:</span>
+                        <span className="px-1.5 py-0.5 rounded bg-slate-900 text-white font-mono" style={{ color: colorBands.band1.hex === '#0f172a' ? '#fff' : colorBands.band1.hex }}>{colorBands.band1.name}</span>
                         <span>•</span>
-                        <span className="px-1.5 py-0.5 rounded bg-slate-800 font-mono" style={{ color: colorBands.band2.hex === '#0f172a' ? '#fff' : colorBands.band2.hex }}>{colorBands.band2.name}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-slate-900 text-white font-mono" style={{ color: colorBands.band2.hex === '#0f172a' ? '#fff' : colorBands.band2.hex }}>{colorBands.band2.name}</span>
                         <span>•</span>
-                        <span className="px-1.5 py-0.5 rounded bg-slate-800 font-mono" style={{ color: colorBands.multiplier.hex === '#0f172a' ? '#fff' : colorBands.multiplier.hex }}>{colorBands.multiplier.name}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-slate-900 text-white font-mono" style={{ color: colorBands.multiplier.hex === '#0f172a' ? '#fff' : colorBands.multiplier.hex }}>{colorBands.multiplier.name}</span>
                         <span>•</span>
-                        <span className="px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-mono">ذهبي ±5%</span>
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-mono">ذهبي ±5%</span>
                       </div>
                     </div>
                   )}
@@ -887,8 +887,8 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
               {testComponent === 'potentiometer' && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-200">التحكم في منزلق المقاومة المتغيرة (Wiper %):</span>
-                    <span className="font-mono text-amber-400 font-bold">{potPercent}%</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200">التحكم في منزلق المقاومة المتغيرة (Wiper %):</span>
+                    <span className="font-mono text-amber-700 dark:text-amber-400 font-bold">{potPercent}%</span>
                   </div>
 
                   <input
@@ -897,16 +897,16 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
                     max="100"
                     value={potPercent}
                     onChange={(e) => setPotPercent(parseInt(e.target.value))}
-                    className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-400"
+                    className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-500"
                   />
 
-                  <div className="flex items-center justify-between text-xs pt-1">
-                    <span className="text-slate-300">نقطة القياس بين الأطراف:</span>
-                    <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
+                    <span className="text-slate-600 dark:text-slate-300">نقطة القياس بين الأطراف:</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         onClick={() => setPotMeasureTerminal('AW')}
                         className={`px-2 py-1 rounded-lg font-bold text-[11px] ${
-                          potMeasureTerminal === 'AW' ? 'bg-amber-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-300'
+                          potMeasureTerminal === 'AW' ? 'bg-amber-500 text-white dark:text-slate-950 font-black' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         الطرف A والمنزلق W ({Math.round(10000 * (potPercent / 100))} Ω)
@@ -914,7 +914,7 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
                       <button
                         onClick={() => setPotMeasureTerminal('WB')}
                         className={`px-2 py-1 rounded-lg font-bold text-[11px] ${
-                          potMeasureTerminal === 'WB' ? 'bg-amber-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-300'
+                          potMeasureTerminal === 'WB' ? 'bg-amber-500 text-white dark:text-slate-950 font-black' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         المنزلق W والطرف B ({Math.round(10000 * ((100 - potPercent) / 100))} Ω)
@@ -922,7 +922,7 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
                       <button
                         onClick={() => setPotMeasureTerminal('AB')}
                         className={`px-2 py-1 rounded-lg font-bold text-[11px] ${
-                          potMeasureTerminal === 'AB' ? 'bg-amber-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-300'
+                          potMeasureTerminal === 'AB' ? 'bg-amber-500 text-white dark:text-slate-950 font-black' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         الطرفين A و B (10 kΩ ثابتة)
@@ -934,26 +934,26 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
 
               {/* Open Circuit Visualizer */}
               {testComponent === 'open_circuit' && (
-                <div className="p-3 bg-amber-950/20 border border-amber-500/30 rounded-xl space-y-1.5 text-xs text-amber-200">
-                  <span className="font-bold flex items-center gap-1.5 text-amber-300">
-                    <Info className="w-4 h-4 text-amber-400" />
+                <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-500/30 rounded-xl space-y-1.5 text-xs text-amber-900 dark:text-amber-200">
+                  <span className="font-bold flex items-center gap-1.5 text-amber-800 dark:text-amber-300">
+                    <Info className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                     حالة الدائرة المفتوحة (Open Circuit / Air Gap):
                   </span>
-                  <p className="text-[11px] leading-relaxed text-slate-300">
-                    في الدائرة المفتوحة (سلك مقطوع، مفتاح مطفأ، أو فجوة هوائية بين المجسين)، تكون المقاومة لانهائية (<span className="font-mono font-bold text-amber-400">R = ∞</span>). يعرض جهاز الملتيميتر الرمز <code className="font-mono text-emerald-400 font-black bg-slate-900 px-1 rounded">O.L</code> (Over Limit) مشيراً إلى أن المقاومة تجاوزت الحد الأقصى للمدى، مما يؤكد انقطاع التوصيل.
+                  <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-300">
+                    في الدائرة المفتوحة (سلك مقطوع، مفتاح مطفأ، أو فجوة هوائية بين المجسين)، تكون المقاومة لانهائية (<span className="font-mono font-bold text-amber-700 dark:text-amber-400">R = ∞</span>). يعرض جهاز الملتيميتر الرمز <code className="font-mono text-emerald-700 dark:text-emerald-400 font-black bg-emerald-100 dark:bg-slate-900 px-1 rounded">O.L</code> (Over Limit) مشيراً إلى أن المقاومة تجاوزت الحد الأقصى للمدى، مما يؤكد انقطاع التوصيل.
                   </p>
                 </div>
               )}
 
               {/* Short Circuit Visualizer */}
               {testComponent === 'short_circuit' && (
-                <div className="p-3 bg-emerald-950/20 border border-emerald-500/30 rounded-xl space-y-1.5 text-xs text-emerald-200">
-                  <span className="font-bold flex items-center gap-1.5 text-emerald-300">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-300 dark:border-emerald-500/30 rounded-xl space-y-1.5 text-xs text-emerald-900 dark:text-emerald-200">
+                  <span className="font-bold flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     حالة دائرة القصر (Short Circuit & Continuity):
                   </span>
-                  <p className="text-[11px] leading-relaxed text-slate-300">
-                    توصيل سلك نحاسي سليم أو إغلاق مسار تيار ينتج مقاومة شبه معدومة (<span className="font-mono font-bold text-emerald-400">R ≈ 0.02 Ω</span>). في وضع فحص الطنين (Continuity •)))، يطلق الأوميتر صوتاً فورياً لتأكيد سلامة التوصيل وعدم وجود قطع في السلك.
+                  <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-300">
+                    توصيل سلك نحاسي سليم أو إغلاق مسار تيار ينتج مقاومة شبه معدومة (<span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">R ≈ 0.02 Ω</span>). في وضع فحص الطنين (Continuity •)))، يطلق الأوميتر صوتاً فورياً لتأكيد سلامة التوصيل وعدم وجود قطع في السلك.
                   </p>
                 </div>
               )}
@@ -961,13 +961,13 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
               {/* Diode Forward vs Reverse */}
               {testComponent === 'diode_junction' && (
                 <div className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-300">قطبية فحص الدايود بالملتيميتر:</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-slate-700 dark:text-slate-300">قطبية فحص الدايود بالملتيميتر:</span>
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => setDiodeBias('forward')}
                         className={`px-3 py-1 rounded-lg font-bold text-xs ${
-                          diodeBias === 'forward' ? 'bg-emerald-600 text-white font-black' : 'bg-slate-800 text-slate-300'
+                          diodeBias === 'forward' ? 'bg-emerald-600 text-white font-black' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         انحياز أمامي (+ على المصعد Anode)
@@ -975,14 +975,14 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
                       <button
                         onClick={() => setDiodeBias('reverse')}
                         className={`px-3 py-1 rounded-lg font-bold text-xs ${
-                          diodeBias === 'reverse' ? 'bg-amber-600 text-white font-black' : 'bg-slate-800 text-slate-300'
+                          diodeBias === 'reverse' ? 'bg-amber-600 text-white font-black' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         انحياز عكسي (+ على المهبط Cathode)
                       </button>
                     </div>
                   </div>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
                     {diodeBias === 'forward' 
                       ? 'في الانحياز الأمامي: يمرر تيار الفحص ويعطي مقاومة منخفضة (~580 Ω أو هبوط 0.6V).'
                       : 'في الانحياز العكسي: تمنع الوصلة الثنائية مرور التيار وتعطي مقاومة عزل لانهائية (O.L).'}
@@ -993,10 +993,10 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
             </div>
 
             {/* Test Probes Attachment Panel */}
-            <div className="p-3 bg-[#0a1329] border border-slate-800 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <div className="p-3 bg-white dark:bg-[#0a1329] border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2">
-                <span className="font-bold text-slate-300">مجسات الفحص (Probes):</span>
-                <span className="text-[10px] text-slate-400">
+                <span className="font-bold text-slate-800 dark:text-slate-300">مجسات الفحص (Probes):</span>
+                <span className="text-[10px] text-slate-600 dark:text-slate-400">
                   {probesShortedTogether 
                     ? 'المجسان متلامسان ببعضهما (Short)' 
                     : probeRedConnected && probeBlackConnected 
@@ -1014,8 +1014,8 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
                   }}
                   className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
                     !probesShortedTogether && probeRedConnected && probeBlackConnected
-                      ? 'bg-amber-500 text-slate-950 font-black'
-                      : 'bg-slate-800 text-slate-300'
+                      ? 'bg-amber-500 text-white dark:text-slate-950 font-black'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                   }`}
                 >
                   توصيل طبيعي بالمكون
@@ -1026,7 +1026,7 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
                     setProbesShortedTogether(true);
                   }}
                   className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
-                    probesShortedTogether ? 'bg-amber-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-300'
+                    probesShortedTogether ? 'bg-amber-500 text-white dark:text-slate-950 font-black' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                   }`}
                 >
                   ملامسة المجسين (0 Ω)
@@ -1038,7 +1038,7 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
                     setProbeRedConnected(false);
                   }}
                   className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
-                    !probeRedConnected ? 'bg-amber-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-300'
+                    !probeRedConnected ? 'bg-amber-500 text-white dark:text-slate-950 font-black' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                   }`}
                 >
                   فصل المجس (دائرة مفتوحة)
@@ -1047,18 +1047,18 @@ export const DigitalMultimeter: React.FC<DigitalMultimeterProps> = ({
             </div>
 
             {/* Educational Takeaway Notes */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-400 pt-1">
-              <div className="flex items-start gap-1.5 p-2 bg-[#040915] rounded-xl border border-slate-800">
-                <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-600 dark:text-slate-400 pt-1">
+              <div className="flex items-start gap-1.5 p-2.5 bg-white dark:bg-[#040915] rounded-xl border border-slate-200 dark:border-slate-800">
+                <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <span>
-                  <strong>قانون أوم الداخلي:</strong> يحسب الأوميتر القيمة عبر المعادلة: <code className="text-amber-300 font-mono">R = V_test / I_test</code>.
+                  <strong className="text-slate-800 dark:text-slate-200">قانون أوم الداخلي:</strong> يحسب الأوميتر القيمة عبر المعادلة: <code className="text-amber-700 dark:text-amber-300 font-mono">R = V_test / I_test</code>.
                 </span>
               </div>
 
-              <div className="flex items-start gap-1.5 p-2 bg-[#040915] rounded-xl border border-slate-800">
-                <Sparkles className="w-4 h-4 text-[#00d2ff] shrink-0 mt-0.5" />
+              <div className="flex items-start gap-1.5 p-2.5 bg-white dark:bg-[#040915] rounded-xl border border-slate-200 dark:border-slate-800">
+                <Sparkles className="w-4 h-4 text-sky-600 dark:text-[#00d2ff] shrink-0 mt-0.5" />
                 <span>
-                  <strong>فحص الدوائر المطبوعة:</strong> افصل طرفاً واحداً من المقاومة عند فحصها في لوحة معقدة لمنع تأثير المسارات المتوازية.
+                  <strong className="text-slate-800 dark:text-slate-200">فحص الدوائر المطبوعة:</strong> افصل طرفاً واحداً من المقاومة عند فحصها في لوحة معقدة لمنع تأثير المسارات المتوازية.
                 </span>
               </div>
             </div>

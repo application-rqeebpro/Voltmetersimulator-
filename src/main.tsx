@@ -1,6 +1,9 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { initializeTheme } from './services/themeStorage';
+
+initializeTheme();
 
 // Register Service Worker for PWA mobile installability
 if ('serviceWorker' in navigator && typeof window !== 'undefined') {
