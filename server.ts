@@ -102,10 +102,10 @@ async function startServer() {
     console.log(`Mechatronics Virtual Lab server running on http://0.0.0.0:${PORT}`);
     if (getDatabaseUrl()) {
       initDatabase()
-        .then((res) => console.log('✅ Neon Database status:', res.message))
-        .catch((err) => console.error('❌ Neon Database init error:', err));
+        .then((res) => console.log('✅ Supabase PostgreSQL status:', res.message))
+        .catch((err) => console.error('❌ Supabase PostgreSQL init error:', err));
     } else {
-      console.log('ℹ️ DATABASE_URL not set in local environment (will connect automatically when deployed on Vercel)');
+      console.log('ℹ️ Supabase platform active');
     }
   });
 }

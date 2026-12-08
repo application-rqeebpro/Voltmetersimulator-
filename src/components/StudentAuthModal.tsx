@@ -125,7 +125,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-[#040915]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-slate-900/75 dark:bg-[#040915]/90 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="bg-white dark:bg-[#0a1329] border-2 border-slate-200 dark:border-[#00d2ff]/40 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden relative text-slate-900 dark:text-slate-100 ring-1 ring-sky-200 dark:ring-[#00d2ff]/20 animate-in fade-in zoom-in duration-200">
         
         {/* Header */}
@@ -389,7 +389,7 @@ export const StudentAuthModal: React.FC<StudentAuthModalProps> = ({
                 type="text"
                 value={actCode}
                 onChange={(e) => setActCode(e.target.value)}
-                placeholder="مثال: RQ-XXXX-lab"
+                placeholder="أدخل كود التفعيل المستلم"
                 dir="ltr"
                 className="w-full px-3 py-2.5 bg-amber-50/70 dark:bg-[#060c1d] border border-amber-400 dark:border-[#f59e0b]/50 rounded-xl text-amber-900 dark:text-[#fbbf24] font-mono text-xs focus:outline-none focus:border-amber-500 dark:focus:border-[#fbbf24] focus:ring-1 focus:ring-amber-500 dark:focus:ring-[#fbbf24] tracking-wider transition"
                 required

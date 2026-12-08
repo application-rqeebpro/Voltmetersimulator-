@@ -21,6 +21,7 @@ export interface StudentUser {
   role: 'student' | 'owner';
   expiresAt?: string;
   accessDuration?: string;
+  packageType?: 'term1' | 'term2' | 'annual';
 }
 
 export interface AccessRequest {

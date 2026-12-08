@@ -14,6 +14,10 @@ import {
   getUsedActivationCodes,
   markActivationCodeAsUsed,
   validateActivationCode,
+  SubscriptionPackageType,
+  detectCodePackage,
+  calculatePackageExpirationDate,
+  SUBSCRIPTION_PACKAGES
 } from '../data/activationCodes';
 
 const LOCAL_LABS_KEY = 'yemen_labs_catalog_v2';
@@ -463,22 +467,37 @@ export const supabasePlatformService = {
 
   async verifyAndConsumeActivationCode(
     inputCode: string,
-    studentPhone: string
-  ): Promise<{ valid: boolean; normalizedCode: string; message: string }> {
+    studentPhone: string,
+    preferredPackage?: SubscriptionPackageType
+  ): Promise<{ 
+    valid: boolean; 
+    normalizedCode: string; 
+    message: string;
+    packageType?: SubscriptionPackageType;
+    packageName?: string;
+    durationMonths?: number;
+    expiresAt?: string;
+  }> {
     const clean = inputCode.trim();
     const upperCode = clean.toUpperCase();
-    const formatCode =
-      upperCode.startsWith('RQ-') && upperCode.endsWith('-LAB')
-        ? `RQ-${clean.replace(/^(RQ-)?/i, '').replace(/(-LAB)?$/i, '')}-lab`
-        : clean;
 
-    const matchedSecret = Array.from(SECRET_ACTIVATION_CODES).find(
-      (c) => c.toLowerCase() === clean.toLowerCase() || c.toLowerCase() === formatCode.toLowerCase()
-    );
+    // Check with validation engine
+    const localCheck = validateActivationCode(clean, preferredPackage);
+    if (!localCheck.valid) {
+      return { 
+        valid: false, 
+        normalizedCode: clean, 
+        message: localCheck.message 
+      };
+    }
+
+    const pkgType = localCheck.packageType || preferredPackage || 'annual';
+    const pkgMeta = SUBSCRIPTION_PACKAGES[pkgType];
+    const expiresAt = localCheck.expiresAt || calculatePackageExpirationDate(pkgMeta.durationMonths);
+    const lookupCode = localCheck.normalizedCode || clean;
 
     if (supabase && isSupabaseConfigured) {
       try {
-        const lookupCode = matchedSecret || clean;
         const { data: dbCode } = await supabase
           .from('activation_codes')
           .select('*')
@@ -504,26 +523,30 @@ export const supabasePlatformService = {
             .eq('code', lookupCode);
 
           markActivationCodeAsUsed(lookupCode);
-          return { valid: true, normalizedCode: lookupCode, message: 'تم التحقق من الكود وتفعيله عبر Supabase!' };
+          return { 
+            valid: true, 
+            normalizedCode: lookupCode, 
+            packageType: pkgType,
+            packageName: pkgMeta.title,
+            durationMonths: pkgMeta.durationMonths,
+            expiresAt,
+            message: `تم التحقق من الكود وتفعيله بنجاح (${pkgMeta.title}) عبر Supabase!` 
+          };
         }
       } catch (e) {
         console.warn('Supabase verifyAndConsumeActivationCode fallback:', e);
       }
     }
 
-    const localCheck = validateActivationCode(matchedSecret || clean);
-    if (!localCheck.valid) {
-      return { valid: false, normalizedCode: matchedSecret || clean, message: localCheck.message };
-    }
-    markActivationCodeAsUsed(matchedSecret || clean);
+    markActivationCodeAsUsed(lookupCode);
 
     // Best-effort record in Supabase if table exists
-    if (supabase && isSupabaseConfigured && matchedSecret) {
+    if (supabase && isSupabaseConfigured) {
       supabase
         .from('activation_codes')
         .upsert(
           {
-            code: matchedSecret,
+            code: lookupCode,
             is_used: true,
             used_by: studentPhone,
             used_at: new Date().toISOString(),
@@ -533,7 +556,15 @@ export const supabasePlatformService = {
         .then(() => {}, () => {});
     }
 
-    return { valid: true, normalizedCode: matchedSecret || clean, message: 'كود التفعيل صحيح ومعتمد!' };
+    return { 
+      valid: true, 
+      normalizedCode: lookupCode, 
+      packageType: pkgType,
+      packageName: pkgMeta.title,
+      durationMonths: pkgMeta.durationMonths,
+      expiresAt,
+      message: `كود تفعيل صحيح ومعتمد! (${pkgMeta.title}) - تم التفعيل بنجاح لمدة ${pkgMeta.durationMonths} أشهر.` 
+    };
   },
 
   // =========================================================================

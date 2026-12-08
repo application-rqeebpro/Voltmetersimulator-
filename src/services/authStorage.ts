@@ -416,61 +416,7 @@ export const authStorage = {
       }
     }
 
-    // 2. Contact /api/auth (Postgres / Neon / Supabase DB pool)
-    try {
-      const response = await fetch('/api/auth?action=login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'login', phone: cleanPhone, password: cleanPass })
-      });
-
-      const data = await response.json();
-
-      if (response.ok && data.success && data.user) {
-        this.setCurrentUser(data.user);
-        const localUsers = this.getUsers();
-        const idx = localUsers.findIndex(u => u.phone === cleanPhone);
-        if (idx !== -1) {
-          localUsers[idx] = data.user;
-        } else {
-          localUsers.push(data.user);
-        }
-        this.saveUsers(localUsers);
-
-        if (isSupabaseConfigured) {
-          supabasePlatformService.upsertProfile(data.user, 'active').catch(() => {});
-        }
-
-        return {
-          success: true,
-          user: data.user,
-          message: data.message || 'تم تسجيل الدخول بنجاح!',
-          dbConnected: true
-        };
-      }
-
-      if (data.notActivated) {
-        return {
-          success: false,
-          notActivated: true,
-          user: data.user,
-          message: data.message || 'الحساب غير مفعّل بعد.',
-          dbConnected: true
-        };
-      }
-
-      if (response.status === 401 || response.status === 403 || response.status === 404 || response.status === 409) {
-        return {
-          success: false,
-          message: data.message || 'بيانات الدخول غير صحيحة.',
-          dbConnected: true
-        };
-      }
-    } catch (e) {
-      console.warn('Network call to /api/auth failed, checking local cache:', e);
-    }
-
-    // 3. Fallback to local storage
+    // 2. Direct local fallback if offline
     return this.loginUser(cleanPhone, cleanPass);
   },
 
@@ -548,62 +494,15 @@ export const authStorage = {
       savedInSupabase = await supabasePlatformService.upsertProfile(pendingUser, 'pending');
     }
 
-    try {
-      const response = await fetch('/api/auth?action=register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'register',
-          ...payload,
-          phone: cleanPhone,
-          name: cleanName,
-          deviceInfo: typeof navigator !== 'undefined' ? navigator.userAgent : 'الهاتف'
-        })
-      });
-
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        const localUsers = this.getUsers();
-        const existingIdx = localUsers.findIndex(u => u.phone === cleanPhone);
-        if (existingIdx !== -1) {
-          localUsers[existingIdx] = data.user;
-        } else {
-          localUsers.push(data.user);
-        }
-        this.saveUsers(localUsers);
-
-        if (isSupabaseConfigured && data.user) {
-          supabasePlatformService.upsertProfile({ ...data.user, password: payload.password }, 'pending').catch(() => {});
-        }
-
-        return {
-          success: true,
-          user: data.user,
-          requiresActivation: true,
-          message: data.message || 'تم تسجيل طلبك بنجاح! حسابك بانتظار التفعيل أو إدخال كود التفعيل.',
-          dbConnected: true
-        };
-      }
-
-      if (data.alreadyExists) {
-        return {
-          success: false,
-          message: data.message || 'رقم الهاتف مسجل بالفعل مسبقاً في قاعدة البيانات.',
-          dbConnected: true
-        };
-      }
-    } catch (e) {
-      console.warn('Network call to /api/auth failed:', e);
-    }
-
-    // Fallback: save locally + access request if Supabase saved or offline preview mode
+    // Save locally
     const localUsers = this.getUsers();
-    const existing = localUsers.find(u => u.phone === cleanPhone);
-    if (!existing) {
+    const existingIdx = localUsers.findIndex(u => u.phone === cleanPhone);
+    if (existingIdx !== -1) {
+      localUsers[existingIdx] = { ...localUsers[existingIdx], ...pendingUser };
+    } else {
       localUsers.push(pendingUser);
-      this.saveUsers(localUsers);
     }
+    this.saveUsers(localUsers);
 
     const reqs = this.getAccessRequests();
     if (!reqs.some(r => r.phone === cleanPhone)) {
@@ -622,7 +521,7 @@ export const authStorage = {
 
     return {
       success: true,
-      user: existing || pendingUser,
+      user: existingIdx !== -1 ? localUsers[existingIdx] : pendingUser,
       requiresActivation: true,
       message: savedInSupabase
         ? 'تم إنشاء حسابك في Supabase! تواصل مع واتساب 785500075 للحصول على كود التفعيل أو ابدأ التجربة المجانية 24 ساعة.'
@@ -1322,8 +1221,9 @@ export const authStorage = {
     activationCode: string;
     university?: string;
     academicYear?: AcademicYear;
+    packageType?: 'term1' | 'term2' | 'annual';
   }): Promise<{ success: boolean; user?: StudentUser; message: string }> {
-    const { name, phone, password, activationCode, university, academicYear } = payload;
+    const { name, phone, password, activationCode, university, academicYear, packageType } = payload;
     const cleanPhone = phone.trim();
     const cleanName = name.trim();
     const cleanPass = password.trim();
@@ -1333,10 +1233,13 @@ export const authStorage = {
       return { success: false, message: 'يرجى ملء جميع البيانات: الاسم، رقم الهاتف، كلمة السر، وكود التفعيل' };
     }
 
-    const verification = await supabasePlatformService.verifyAndConsumeActivationCode(cleanCode, cleanPhone);
+    const verification = await supabasePlatformService.verifyAndConsumeActivationCode(cleanCode, cleanPhone, packageType);
     if (!verification.valid) {
       return { success: false, message: verification.message };
     }
+
+    const assignedPackage = verification.packageType || packageType || 'annual';
+    const assignedDuration = verification.packageName || (assignedPackage === 'term1' ? 'باقة ترم أول' : assignedPackage === 'term2' ? 'باقة ترم ثاني' : 'باقة سنوية');
 
     const users = this.getUsers();
     const existingIndex = users.findIndex(u => u.phone === cleanPhone);
@@ -1349,6 +1252,9 @@ export const authStorage = {
       users[existingIndex].academicYear = academicYear || users[existingIndex].academicYear || 1;
       users[existingIndex].isActivated = true;
       users[existingIndex].isAcademySubscriber = true;
+      users[existingIndex].packageType = assignedPackage;
+      users[existingIndex].accessDuration = assignedDuration;
+      users[existingIndex].expiresAt = verification.expiresAt;
       newUser = users[existingIndex];
     } else {
       newUser = {
@@ -1361,7 +1267,10 @@ export const authStorage = {
         isAcademySubscriber: true,
         isActivated: true,
         registeredAt: new Date().toISOString().split('T')[0],
-        role: 'student'
+        role: 'student',
+        packageType: assignedPackage,
+        accessDuration: assignedDuration,
+        expiresAt: verification.expiresAt
       };
       users.push(newUser);
     }
@@ -1377,7 +1286,7 @@ export const authStorage = {
     return {
       success: true,
       user: newUser,
-      message: 'تم تفعيل حسابك بنجاح باستخدام كود التفعيل! مرحباً بك في المختبرات والمعامل الذكيه.'
+      message: `تم تفعيل حسابك بنجاح (${assignedDuration})! مرحباً بك في المختبرات والمعامل الذكيه.`
     };
   },
 

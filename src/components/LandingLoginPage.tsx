@@ -148,7 +148,7 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
 
       setIsSubmittingAct(true);
       try {
-        const valRes = validateActivationCode(actCode);
+        const valRes = validateActivationCode(actCode, actPackage);
         if (!valRes.valid) {
           setActFeedback({ success: false, msg: valRes.message });
           setIsSubmittingAct(false);
@@ -162,6 +162,7 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
           activationCode: actCode,
           university: actUniv,
           academicYear: actLevel,
+          packageType: actPackage,
         });
 
         if (res.success && res.user) {
@@ -183,13 +184,8 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
   return (
     <div className="min-h-screen bg-[#f4f7fb] dark:bg-[#040915] bg-blueprint-grid text-slate-900 dark:text-slate-100 flex flex-col justify-between selection:bg-[#0088ff] selection:text-white relative overflow-x-hidden font-sans transition-colors">
       
-      {/* Glow Ambient Lights */}
-      <div className="absolute top-0 right-1/4 w-[450px] h-[450px] bg-blue-400/15 dark:bg-[#0088ff]/15 rounded-full blur-[130px] pointer-events-none" />
-      <div className="absolute top-1/3 left-5 w-[400px] h-[400px] bg-sky-300/15 dark:bg-[#00d2ff]/10 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute bottom-0 right-1/3 w-[400px] h-[400px] bg-amber-300/15 dark:bg-[#f59e0b]/10 rounded-full blur-[130px] pointer-events-none" />
-
       {/* Top Header - Precision Responsive Layout (Zero Mobile Overflow) */}
-      <header className="sticky top-0 z-30 w-full bg-white/95 dark:bg-[#0a1329]/90 backdrop-blur-md border-b border-blue-200 dark:border-[#00d2ff]/20 shadow-sm dark:shadow-lg px-3 sm:px-6 py-2.5 sm:py-3.5 transition-colors">
+      <header className="sticky top-0 z-30 w-full bg-white dark:bg-[#0a1329] border-b border-blue-200 dark:border-[#00d2ff]/20 shadow-sm dark:shadow-lg px-3 sm:px-6 py-2.5 sm:py-3.5 transition-colors">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
           
           {/* Brand & Logo Section */}
@@ -277,16 +273,13 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
           
           {/* Mobile Hero Header */}
           <div className="flex flex-col items-center text-center p-4 bg-gradient-to-b from-white via-blue-50/60 to-white dark:from-[#0a1838]/90 dark:via-[#060e22]/90 dark:to-[#0a1838]/90 border border-blue-200 dark:border-[#00d2ff]/30 rounded-3xl shadow-lg relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-blue-400/15 dark:bg-[#0088ff]/15 rounded-full blur-2xl pointer-events-none" />
-            <div className="absolute bottom-0 left-0 w-32 h-32 bg-amber-300/20 dark:bg-[#f59e0b]/15 rounded-full blur-2xl pointer-events-none" />
-
             {/* Glowing Emblem Image */}
             <div className="relative mb-3">
-              <div className="absolute -inset-1.5 bg-gradient-to-r from-[#00d2ff] via-[#0088ff] to-[#f59e0b] rounded-full blur-md opacity-55 dark:opacity-80 animate-pulse" />
+              <div className="absolute -inset-1 rounded-full bg-gradient-to-r from-[#00d2ff] via-[#0088ff] to-[#f59e0b] opacity-75 ring-2 ring-blue-400/40" />
               <img 
                 src={logoSrc} 
                 alt="شعار المختبرات والمعامل الذكيه في اليمن" 
-                className="relative w-28 h-28 object-contain rounded-full bg-white p-0.5 drop-shadow-[0_8px_20px_rgba(0,136,255,0.28)]"
+                className="relative w-28 h-28 object-contain rounded-full bg-white p-0.5 shadow-md"
                 onError={() => {
                   if (logoSrc !== '/logo.png') setLogoSrc('/logo.png');
                 }}
@@ -346,15 +339,12 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
             
             {/* Official Badge Card */}
             <div className="flex items-center gap-5 p-5 bg-gradient-to-br from-white via-blue-50/70 to-amber-50/40 dark:from-[#0a1838] dark:via-[#060e22] dark:to-[#0d214a] border-2 border-blue-200 dark:border-[#00d2ff]/40 rounded-3xl shadow-xl relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-44 h-44 bg-blue-400/15 dark:bg-[#0088ff]/20 rounded-full blur-2xl pointer-events-none" />
-              <div className="absolute bottom-0 left-0 w-36 h-36 bg-amber-300/20 dark:bg-[#f59e0b]/20 rounded-full blur-2xl pointer-events-none" />
-              
               <div className="relative shrink-0">
-                <div className="absolute -inset-2 bg-gradient-to-r from-[#00d2ff] via-[#0088ff] to-[#f59e0b] rounded-full blur-md opacity-50 dark:opacity-75 group-hover:opacity-100 transition duration-500 animate-pulse" />
+                <div className="absolute -inset-1.5 rounded-full bg-gradient-to-r from-[#00d2ff] via-[#0088ff] to-[#f59e0b] opacity-60 group-hover:opacity-100 transition duration-300 ring-2 ring-blue-400/40" />
                 <img 
                   src={logoSrc} 
                   alt="شعار المختبرات والمعامل الذكيه في اليمن" 
-                  className="relative w-32 h-32 object-contain rounded-full bg-white p-0.5 drop-shadow-[0_10px_25px_rgba(0,136,255,0.28)] transition-transform duration-300 group-hover:scale-105"
+                  className="relative w-32 h-32 object-contain rounded-full bg-white p-0.5 shadow-lg transition-transform duration-300 group-hover:scale-105"
                   onError={() => {
                     if (logoSrc !== '/logo.png') setLogoSrc('/logo.png');
                   }}
@@ -470,12 +460,12 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
         href="https://wa.me/967785500075"
         target="_blank"
         rel="noopener noreferrer"
-        className="fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 flex items-center gap-2 px-3.5 py-3 sm:px-4 sm:py-3 bg-[#25D366] hover:bg-[#20ba59] text-[#040915] rounded-full shadow-2xl shadow-[#25D366]/50 transition-all hover:scale-105 active:scale-95 group font-sans border-2 border-white/40"
+        className="fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 flex items-center gap-2 px-3.5 py-3 sm:px-4 sm:py-3 bg-[#25D366] hover:bg-[#20ba59] text-[#040915] rounded-full shadow-lg shadow-[#25D366]/40 transition-all hover:scale-105 active:scale-95 group font-sans border-2 border-white/60"
         title="تواصل مباشر عبر الواتساب: 785500075"
       >
         <div className="relative flex items-center justify-center">
           <WhatsAppIcon className="w-6 h-6 text-[#040915]" />
-          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-white rounded-full animate-ping" />
+          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-white rounded-full border border-[#25D366]" />
         </div>
         <div className="hidden sm:flex flex-col text-right leading-tight">
           <span className="text-[10px] font-bold text-[#040915]/90">واتساب مباشر</span>
@@ -551,12 +541,8 @@ const AuthCard: React.FC<AuthCardProps> = ({
   actFeedback
 }) => {
   return (
-    <div className="glass-panel rounded-3xl p-4 sm:p-6 relative overflow-hidden backdrop-blur-xl border border-[#00d2ff]/30 shadow-2xl">
+    <div className="bg-white dark:bg-[#0a1838] rounded-3xl p-4 sm:p-6 relative border-2 border-slate-200 dark:border-[#00d2ff]/30 shadow-xl" style={{ WebkitTransform: 'translateZ(0)', transform: 'translateZ(0)' }}>
       
-      {/* Ambient Decors */}
-      <div className="absolute top-0 right-0 w-32 h-32 bg-[#0088ff]/10 rounded-full blur-2xl pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-32 h-32 bg-[#f59e0b]/10 rounded-full blur-2xl pointer-events-none" />
-
       {/* Switch Tabs (Login vs Activate) */}
       <div className="flex border border-slate-200 dark:border-[#00d2ff]/25 rounded-2xl bg-slate-100 dark:bg-[#070e1e] p-1.5 mb-4 shadow-inner">
         <button
@@ -781,7 +767,7 @@ const AuthCard: React.FC<AuthCardProps> = ({
                 type="text"
                 value={actCode}
                 onChange={(e) => setActCode(e.target.value)}
-                placeholder="أدخل كود التفعيل هنا (مثل: RQ-XXXX-lab)"
+                placeholder="أدخل كود التفعيل المستلم"
                 dir="ltr"
                 className="w-full px-3 py-2.5 bg-emerald-50/50 dark:bg-[#070e1e] border-2 border-emerald-500/60 rounded-xl text-emerald-900 dark:text-emerald-200 font-mono text-xs focus:outline-none focus:border-emerald-500 tracking-wider transition"
                 required={showActivationInput}

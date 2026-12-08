@@ -79,7 +79,7 @@ const SOCIAL_LINKS = [
 export const PlatformFooter: React.FC<PlatformFooterProps> = ({ compact = false }) => {
   return (
     <footer
-      className={`bg-white/95 dark:bg-[#081024]/95 backdrop-blur-md border-t border-slate-200 dark:border-[#00d2ff]/20 z-10 text-xs text-slate-600 dark:text-slate-300 ${
+      className={`bg-white dark:bg-[#081024] border-t border-slate-200 dark:border-[#00d2ff]/20 z-10 text-xs text-slate-600 dark:text-slate-300 ${
         compact ? 'py-4 px-4' : 'mt-12 py-6 px-4'
       }`}
     >

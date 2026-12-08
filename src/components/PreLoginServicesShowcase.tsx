@@ -275,7 +275,7 @@ export const PreLoginServicesShowcase: React.FC<PreLoginServicesShowcaseProps> =
           role="dialog"
           aria-modal="true"
           aria-labelledby="service-modal-title"
-          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+          className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-3 sm:p-6"
           onClick={() => setSelectedService(null)}
         >
           <div
