@@ -25,6 +25,7 @@ import { authStorage } from '../services/authStorage';
 import { AcademicYear, StudentUser } from '../types/mechatronics';
 import { YEMENI_UNIVERSITIES } from '../data/curriculumData';
 import { useAppTheme } from '../services/themeStorage';
+import { PlatformFooter } from './PlatformFooter';
 
 interface LandingLoginPageProps {
   onSuccessLogin: (user: StudentUser) => void;
@@ -458,24 +459,7 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
       </a>
 
       {/* Footer */}
-      <footer className="py-4 px-4 text-center text-xs text-slate-600 dark:text-slate-400 border-t border-slate-200 dark:border-slate-900 z-10 bg-white/90 dark:bg-[#060c1d]/80">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>المختبرات والمعامل الذكيه في اليمن • جميع الحقوق محفوظة لجامعات اليمن</span>
-          <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 font-mono">
-            <span>التواصل والواتساب:</span>
-            <a 
-              href="https://wa.me/967785500075" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="text-emerald-700 dark:text-[#25D366] font-bold hover:underline flex items-center gap-1"
-              dir="ltr"
-            >
-              <WhatsAppIcon className="w-3.5 h-3.5 text-[#25D366]" />
-              <span>785500075</span>
-            </a>
-          </div>
-        </div>
-      </footer>
+      <PlatformFooter compact />
 
     </div>
   );

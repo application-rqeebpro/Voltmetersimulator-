@@ -33,6 +33,7 @@ import { OwnerPortalPage } from './components/OwnerPortalPage';
 import { LandingLoginPage, WhatsAppIcon } from './components/LandingLoginPage';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { StudentDashboard, LabTabId } from './components/StudentDashboard';
+import { PlatformFooter } from './components/PlatformFooter';
 import { authStorage } from './services/authStorage';
 import { supabasePlatformService } from './services/supabasePlatformService';
 import { isAdminPortalContext } from './utils/portalRouting';
@@ -1219,29 +1220,7 @@ function StudentLabApp() {
       )}
 
       {/* Footer */}
-      <footer className="bg-white dark:bg-[#0a1329] border-t border-slate-200 dark:border-[#00d2ff]/20 mt-12 py-6 px-4 text-center text-xs text-slate-600 dark:text-slate-400">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2 justify-center">
-            <img src="/assets/aistudio/file_000000000d48821188133d620fdf63d2_8465ede0.png" alt="الشعار" className="w-6 h-6 object-contain rounded-full" />
-            <span className="text-slate-700 dark:text-slate-300 font-semibold">
-              المختبرات والمعامل الذكيه في اليمن • منصة المحاكاة الأولى لمهندسي الميكاترونكس في اليمن
-            </span>
-          </div>
-          <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 font-mono text-xs justify-center">
-            <span>التواصل وواتساب التفعيل:</span>
-            <a
-              href="https://wa.me/967785500075"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-emerald-700 dark:text-[#25D366] font-bold hover:underline flex items-center gap-1.5 bg-emerald-50 dark:bg-[#061814] px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-[#25D366]/30"
-              dir="ltr"
-            >
-              <WhatsAppIcon className="w-3.5 h-3.5 text-[#25D366]" />
-              <span>785500075</span>
-            </a>
-          </div>
-        </div>
-      </footer>
+      <PlatformFooter />
     </div>
   );
 }

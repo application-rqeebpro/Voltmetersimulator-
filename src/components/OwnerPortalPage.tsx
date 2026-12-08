@@ -16,6 +16,7 @@ import { authStorage } from '../services/authStorage';
 import { StudentUser } from '../types/mechatronics';
 import { useAppTheme } from '../services/themeStorage';
 import { OwnerAdminModal } from './OwnerAdminModal';
+import { PlatformFooter } from './PlatformFooter';
 import { ADMIN_PORTAL_HOST, getStudentPortalOrigin } from '../utils/portalRouting';
 
 export const OwnerPortalPage: React.FC = () => {
@@ -323,6 +324,7 @@ export const OwnerPortalPage: React.FC = () => {
           </div>
         )}
       </main>
+      <PlatformFooter compact />
     </div>
   );
 };
