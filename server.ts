@@ -4,11 +4,11 @@ import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
 import path from 'path';
 
-import dbStatusHandler from './api/db-status';
-import requestsHandler from './api/requests';
-import authHandler from './api/auth';
-import ownerHandler from './api/owner';
-import { initDatabase, getDatabaseUrl } from './lib/db';
+import dbStatusHandler from './api/db-status.js';
+import requestsHandler from './api/requests.js';
+import authHandler from './api/auth.js';
+import ownerHandler from './api/owner.js';
+import { initDatabase, getDatabaseUrl } from './lib/db.js';
 
 dotenv.config();
 
@@ -63,7 +63,7 @@ app.post('/api/ai-lab-assistant', async (req: Request, res: Response) => {
 - التجربة النشطة: ${currentExperiment ? JSON.stringify(currentExperiment) : 'المختبر الحر'}`;
 
     const modelResponse = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.5-flash-lite',
       contents: [
         {
           role: 'user',

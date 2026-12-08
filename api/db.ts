@@ -1,7 +1,7 @@
-import dbStatusHandler from './db-status';
+import dbStatusHandler from './db-status.js';
 
 export default async function handler(req: any, res: any) {
   return dbStatusHandler(req, res);
 }
 
-export * from './_db';
+export * from './_db.js';

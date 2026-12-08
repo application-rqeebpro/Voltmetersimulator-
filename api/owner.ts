@@ -1,57 +1,67 @@
 import bcrypt from 'bcryptjs';
-import { getPool, initDatabase } from './_db';
+import { getPool, initDatabase, parseRequestBody } from './_db.js';
+
+const bcryptLib: any = (bcrypt as any)?.default || bcrypt;
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,x-owner-password');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
 
-  const pool = getPool();
-  if (!pool) {
-    return res.status(200).json({
-      dbConnected: false,
-      message: 'قاعدة البيانات غير متصلة (DATABASE_URL غير معرف حالياً في بيئة التشغيل)'
-    });
-  }
-
-  await initDatabase();
-
-  const MASTER_OWNER_PASSWORDS = ['Admin@2024', '785500075', 'mechatronics2026', 'admin785500075', 'owner@yemen'];
-
-  const authHeader = req.headers['authorization'] || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : authHeader.trim();
-  const customPass = (req.headers['x-owner-password'] || req.query?.ownerPassword || req.body?.ownerPassword || '').toString().trim();
-  const provided = token || customPass;
-
-  let isAuthorized = false;
-  if (provided) {
-    if (MASTER_OWNER_PASSWORDS.includes(provided)) {
-      isAuthorized = true;
-    } else {
-      try {
-        const q = await pool.query("SELECT value FROM system_settings WHERE key = 'owner_password' LIMIT 1;");
-        if (q.rows.length > 0 && q.rows[0].value === provided) {
-          isAuthorized = true;
-        }
-      } catch {}
+  try {
+    const pool = await getPool();
+    if (!pool) {
+      return res.status(200).json({
+        dbConnected: false,
+        message: 'قاعدة البيانات غير متصلة (DATABASE_URL غير معرف حالياً في بيئة التشغيل)'
+      });
     }
-  }
 
-  // Enforce security on all owner operations
-  if (!isAuthorized) {
-    return res.status(401).json({
-      success: false,
-      dbConnected: true,
-      error: 'غير مصرح: يرجى تسجيل الدخول بكلمة سر المالك للوصول إلى لوحة التحكم والبيانات المشتركة.'
-    });
-  }
+    const initRes = await initDatabase();
+    if (!initRes.success) {
+      return res.status(200).json({
+        dbConnected: false,
+        message: initRes.message
+      });
+    }
 
-  const action = req.query?.action || req.body?.action || 'data';
+    const body = parseRequestBody(req);
+    const MASTER_OWNER_PASSWORDS = ['Admin@2024', '785500075', 'mechatronics2026', 'admin785500075', 'owner@yemen'];
+
+    const authHeader = req.headers?.['authorization'] || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : authHeader.trim();
+    const customPass = (req.headers?.['x-owner-password'] || req.query?.ownerPassword || body.ownerPassword || '').toString().trim();
+    const provided = token || customPass;
+
+    let isAuthorized = false;
+    if (provided) {
+      if (MASTER_OWNER_PASSWORDS.includes(provided)) {
+        isAuthorized = true;
+      } else {
+        try {
+          const q = await pool.query("SELECT value FROM system_settings WHERE key = 'owner_password' LIMIT 1;");
+          if (q.rows.length > 0 && q.rows[0].value === provided) {
+            isAuthorized = true;
+          }
+        } catch {}
+      }
+    }
+
+    // Enforce security on all owner operations
+    if (!isAuthorized) {
+      return res.status(401).json({
+        success: false,
+        dbConnected: true,
+        error: 'غير مصرح: يرجى تسجيل الدخول بكلمة سر المالك للوصول إلى لوحة التحكم والبيانات المشتركة.'
+      });
+    }
+
+    const action = req.query?.action || body.action || 'data';
 
   // 1. GET ALL OWNER DATA (Users + Access Requests + Stats)
   if (req.method === 'GET' || action === 'data') {
@@ -86,7 +96,7 @@ export default async function handler(req: any, res: any) {
 
       const ownerPassword = settingsQuery.rows.length > 0 ? settingsQuery.rows[0].value : '785500075';
 
-      const users = usersQuery.rows.map(u => ({
+      const users = usersQuery.rows.map((u: any) => ({
         ...u,
         registeredAt: u.createdAt ? new Date(u.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
       }));
@@ -100,14 +110,14 @@ export default async function handler(req: any, res: any) {
         ownerPassword,
         stats: {
           totalUsers: users.length,
-          activatedUsers: users.filter(u => u.isActivated).length,
-          pendingRequests: requests.filter(r => r.status === 'pending').length
+          activatedUsers: users.filter((u: any) => u.isActivated).length,
+          pendingRequests: requests.filter((r: any) => r.status === 'pending').length
         }
       });
     } catch (error: any) {
       console.error('Error in owner data:', error);
-      return res.status(500).json({
-        dbConnected: true,
+      return res.status(200).json({
+        dbConnected: false,
         error: error?.message || String(error)
       });
     }
@@ -116,7 +126,7 @@ export default async function handler(req: any, res: any) {
   // 2. ACTIVATE USER BY PHONE (Approved by Owner)
   if (action === 'activate-phone') {
     try {
-      const { phone } = req.body || {};
+      const { phone } = body;
       const cleanPhone = String(phone || '').trim();
 
       if (!cleanPhone) {
@@ -170,14 +180,14 @@ export default async function handler(req: any, res: any) {
         message: `تم تفعيل المشترك (${activatedUser.name}) برقم ${cleanPhone} في قاعدة بيانات Neon بنجاح!`
       });
     } catch (error: any) {
-      return res.status(500).json({ success: false, error: error?.message || String(error) });
+      return res.status(200).json({ success: false, dbConnected: false, error: error?.message || String(error) });
     }
   }
 
   // 3. TOGGLE USER ACTIVATION
   if (action === 'toggle-activation') {
     try {
-      const { userId } = req.body || {};
+      const { userId } = body;
       if (!userId) {
         return res.status(400).json({ success: false, message: 'معرف المستخدم مطلوب' });
       }
@@ -208,7 +218,7 @@ export default async function handler(req: any, res: any) {
         isActivated: row.isActivated
       });
     } catch (error: any) {
-      return res.status(500).json({ success: false, error: error?.message || String(error) });
+      return res.status(200).json({ success: false, dbConnected: false, error: error?.message || String(error) });
     }
   }
 
@@ -222,7 +232,7 @@ export default async function handler(req: any, res: any) {
         name,
         university,
         academicYear
-      } = req.body || {};
+      } = body;
 
       const cleanPhone = String(phone || '').trim();
       if (!cleanPhone || cleanPhone.length < 6) {
@@ -263,7 +273,7 @@ export default async function handler(req: any, res: any) {
       const cleanUniv = university && String(university).trim() ? String(university).trim() : 'جامعة صنعاء';
 
       // Hash password with bcrypt before storing into database
-      const hashedPassword = bcrypt.hashSync(plainPassword, 10);
+      const hashedPassword = bcryptLib.hashSync(plainPassword, 10);
 
       // Insert or Update in users table
       const upsertUser = await pool.query(`
@@ -317,8 +327,9 @@ export default async function handler(req: any, res: any) {
       });
     } catch (error: any) {
       console.error('Error creating account by owner:', error);
-      return res.status(500).json({
+      return res.status(200).json({
         success: false,
+        dbConnected: false,
         error: error?.message || String(error)
       });
     }
@@ -327,7 +338,7 @@ export default async function handler(req: any, res: any) {
   // 5. UPDATE USER ACCESS / RESET PASSWORD / EXTEND VALIDITY
   if (action === 'update-user-access') {
     try {
-      const { userId, phone, newPassword, duration } = req.body || {};
+      const { userId, phone, newPassword, duration } = body;
       const cleanPhone = String(phone || '').trim();
 
       let expiresAt: string | undefined = undefined;
@@ -360,7 +371,7 @@ export default async function handler(req: any, res: any) {
       let hashedPassword: string | undefined = undefined;
       if (newPassword && String(newPassword).trim()) {
         plainPasswordToReturn = String(newPassword).trim();
-        hashedPassword = bcrypt.hashSync(plainPasswordToReturn, 10);
+        hashedPassword = bcryptLib.hashSync(plainPasswordToReturn, 10);
       }
 
       let query = 'UPDATE users SET updated_at = NOW()';
@@ -394,14 +405,14 @@ export default async function handler(req: any, res: any) {
         message: 'تم تحديث بيانات الحساب والصلاحية بنجاح في قاعدة بيانات Neon'
       });
     } catch (error: any) {
-      return res.status(500).json({ success: false, error: error?.message || String(error) });
+      return res.status(200).json({ success: false, dbConnected: false, error: error?.message || String(error) });
     }
   }
 
   // 6. DELETE USER
   if (action === 'delete-user') {
     try {
-      const { userId, phone } = req.body || {};
+      const { userId, phone } = body;
       if (!userId && !phone) {
         return res.status(400).json({ success: false, message: 'معرف المستخدم أو الهاتف مطلوب' });
       }
@@ -417,14 +428,14 @@ export default async function handler(req: any, res: any) {
         message: 'تم حذف الحساب بنجاح من قاعدة البيانات'
       });
     } catch (error: any) {
-      return res.status(500).json({ success: false, error: error?.message || String(error) });
+      return res.status(200).json({ success: false, dbConnected: false, error: error?.message || String(error) });
     }
   }
 
   // 7. REJECT REQUEST (mark status as rejected)
   if (action === 'reject-request') {
     try {
-      const { requestId, phone } = req.body || {};
+      const { requestId, phone } = body;
       if (!requestId && !phone) {
         return res.status(400).json({ success: false, message: 'معرف الطلب أو رقم الهاتف مطلوب' });
       }
@@ -440,14 +451,14 @@ export default async function handler(req: any, res: any) {
         message: 'تم رفض طلب الاشتراك'
       });
     } catch (error: any) {
-      return res.status(500).json({ success: false, error: error?.message || String(error) });
+      return res.status(200).json({ success: false, dbConnected: false, error: error?.message || String(error) });
     }
   }
 
   // 8. DELETE / DECLINE REQUEST
   if (action === 'delete-request') {
     try {
-      const { requestId } = req.body || {};
+      const { requestId } = body;
       if (!requestId) {
         return res.status(400).json({ success: false, message: 'معرف الطلب مطلوب' });
       }
@@ -459,14 +470,14 @@ export default async function handler(req: any, res: any) {
         message: 'تم إزالة الطلب من القائمة'
       });
     } catch (error: any) {
-      return res.status(500).json({ success: false, error: error?.message || String(error) });
+      return res.status(200).json({ success: false, dbConnected: false, error: error?.message || String(error) });
     }
   }
 
-  // 8. UPDATE OWNER PASSWORD
+  // 9. UPDATE OWNER PASSWORD
   if (action === 'update-password') {
     try {
-      const { newPassword } = req.body || {};
+      const { newPassword } = body;
       const cleanPass = String(newPassword || '').trim();
 
       if (!cleanPass || cleanPass.length < 4) {
@@ -490,9 +501,17 @@ export default async function handler(req: any, res: any) {
         message: `تم تحديث وحفظ كلمة سر المالك في قاعدة بيانات Neon بنجاح إلى: (${cleanPass})`
       });
     } catch (error: any) {
-      return res.status(500).json({ success: false, error: error?.message || String(error) });
+      return res.status(200).json({ success: false, dbConnected: false, error: error?.message || String(error) });
     }
   }
 
   return res.status(400).json({ error: 'Invalid owner action' });
+  } catch (fatalError: any) {
+    console.error('Fatal error in /api/owner:', fatalError);
+    return res.status(200).json({
+      success: false,
+      dbConnected: false,
+      message: fatalError?.message || String(fatalError)
+    });
+  }
 }

@@ -1,4 +1,4 @@
-import { getPool, initDatabase } from './_db';
+import { getPool, initDatabase, parseRequestBody } from './_db.js';
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -10,17 +10,24 @@ export default async function handler(req: any, res: any) {
     return res.status(200).end();
   }
 
-  const pool = getPool();
-  if (!pool) {
-    return res.status(200).json({
-      dbConnected: false,
-      message: 'قاعدة البيانات غير متصلة (DATABASE_URL غير معرف حالياً في بيئة التشغيل)'
-    });
-  }
+  try {
+    const pool = await getPool();
+    if (!pool) {
+      return res.status(200).json({
+        dbConnected: false,
+        message: 'قاعدة البيانات غير متصلة (DATABASE_URL غير معرف حالياً في بيئة التشغيل)'
+      });
+    }
 
-  await initDatabase();
+    const initRes = await initDatabase();
+    if (!initRes.success) {
+      return res.status(200).json({
+        dbConnected: false,
+        message: initRes.message
+      });
+    }
 
-  const MASTER_OWNER_PASSWORDS = ['Admin@2024', '785500075', 'mechatronics2026', 'admin785500075', 'owner@yemen'];
+    const MASTER_OWNER_PASSWORDS = ['Admin@2024', '785500075', 'mechatronics2026', 'admin785500075', 'owner@yemen'];
 
   const checkIsOwner = async (): Promise<boolean> => {
     const authHeader = req.headers['authorization'] || '';
@@ -105,8 +112,8 @@ export default async function handler(req: any, res: any) {
       });
     } catch (error: any) {
       console.error('Error fetching access requests:', error);
-      return res.status(500).json({
-        dbConnected: true,
+      return res.status(200).json({
+        dbConnected: false,
         error: error?.message || String(error)
       });
     }
@@ -122,7 +129,7 @@ export default async function handler(req: any, res: any) {
         isAcademySubscriber,
         deviceInfo,
         notes
-      } = req.body || {};
+      } = parseRequestBody(req);
 
       const cleanPhone = String(phone || '').trim();
       const cleanName = String(name || '').trim();
@@ -190,12 +197,21 @@ export default async function handler(req: any, res: any) {
       });
     } catch (error: any) {
       console.error('Error creating access request:', error);
-      return res.status(500).json({
+      return res.status(200).json({
         success: false,
+        dbConnected: false,
         error: error?.message || String(error)
       });
     }
   }
 
   return res.status(405).json({ error: 'Method Not Allowed' });
+  } catch (fatalError: any) {
+    console.error('Fatal error in /api/requests:', fatalError);
+    return res.status(200).json({
+      success: false,
+      dbConnected: false,
+      message: fatalError?.message || String(fatalError)
+    });
+  }
 }

@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
-import { getPool, initDatabase } from './_db';
+import { getPool, initDatabase, parseRequestBody } from './_db.js';
 
+const bcryptLib: any = (bcrypt as any)?.default || bcrypt;
 const MASTER_OWNER_PASSWORDS = ['Admin@2024', '785500075', 'mechatronics2026', 'admin785500075', 'owner@yemen'];
 
 export default async function handler(req: any, res: any) {
@@ -13,17 +14,25 @@ export default async function handler(req: any, res: any) {
     return res.status(200).end();
   }
 
-  const pool = getPool();
-  if (!pool) {
-    return res.status(200).json({
-      dbConnected: false,
-      message: 'قاعدة البيانات غير متصلة (DATABASE_URL غير معرف حالياً في بيئة التشغيل)'
-    });
-  }
+  try {
+    const pool = await getPool();
+    if (!pool) {
+      return res.status(200).json({
+        dbConnected: false,
+        message: 'قاعدة البيانات غير متصلة (DATABASE_URL غير معرف حالياً في بيئة التشغيل)'
+      });
+    }
 
-  await initDatabase();
+    const initRes = await initDatabase();
+    if (!initRes.success) {
+      return res.status(200).json({
+        dbConnected: false,
+        message: initRes.message
+      });
+    }
 
-  const action = req.body?.action || req.query?.action || (req.body?.name ? 'register' : 'login');
+    const body = parseRequestBody(req);
+    const action = body.action || req.query?.action || (body.name ? 'register' : 'login');
 
   // 1. REGISTER
   if (action === 'register') {
@@ -36,7 +45,7 @@ export default async function handler(req: any, res: any) {
         academicYear,
         isAcademySubscriber,
         deviceInfo
-      } = req.body || {};
+      } = body;
 
       const cleanPhone = String(phone || '').trim();
       const cleanName = String(name || '').trim();
@@ -56,7 +65,7 @@ export default async function handler(req: any, res: any) {
         [cleanPhone]
       );
 
-      const hashedPassword = bcrypt.hashSync(cleanPassword, 10);
+      const hashedPassword = bcryptLib.hashSync(cleanPassword, 10);
       let userId: string;
 
       if (existing.rows.length > 0) {
@@ -202,8 +211,9 @@ export default async function handler(req: any, res: any) {
       });
     } catch (error: any) {
       console.error('Error in auth register:', error);
-      return res.status(500).json({
+      return res.status(200).json({
         success: false,
+        dbConnected: false,
         error: error?.message || String(error)
       });
     }
@@ -212,7 +222,7 @@ export default async function handler(req: any, res: any) {
   // 2. LOGIN
   if (action === 'login') {
     try {
-      const { phone, password } = req.body || {};
+      const { phone, password } = body;
       const cleanPhone = String(phone || '').trim();
       const cleanPassword = String(password || '').trim();
 
@@ -248,12 +258,12 @@ export default async function handler(req: any, res: any) {
 
       let isPasswordValid = false;
       if (userRow.password && (userRow.password.startsWith('$2a$') || userRow.password.startsWith('$2b$'))) {
-        isPasswordValid = bcrypt.compareSync(cleanPassword, userRow.password);
+        isPasswordValid = bcryptLib.compareSync(cleanPassword, userRow.password);
       } else {
         isPasswordValid = userRow.password === cleanPassword;
         if (isPasswordValid) {
           // Silently upgrade to bcrypt in the database
-          const upgradedHash = bcrypt.hashSync(cleanPassword, 10);
+          const upgradedHash = bcryptLib.hashSync(cleanPassword, 10);
           pool.query('UPDATE users SET password = $1, updated_at = NOW() WHERE id = $2;', [upgradedHash, userRow.id]).catch(() => {});
         }
       }
@@ -315,8 +325,9 @@ export default async function handler(req: any, res: any) {
       });
     } catch (error: any) {
       console.error('Error in auth login:', error);
-      return res.status(500).json({
+      return res.status(200).json({
         success: false,
+        dbConnected: false,
         error: error?.message || String(error)
       });
     }
@@ -325,7 +336,7 @@ export default async function handler(req: any, res: any) {
   // 3. OWNER LOGIN
   if (action === 'owner-login') {
     try {
-      const { password } = req.body || {};
+      const { password } = body;
       const cleanPass = String(password || '').trim();
 
       // Check DB system_settings for custom owner password
@@ -364,12 +375,21 @@ export default async function handler(req: any, res: any) {
         message: 'كلمة مرور المالك غير صحيحة.'
       });
     } catch (error: any) {
-      return res.status(500).json({
+      return res.status(200).json({
         success: false,
+        dbConnected: false,
         error: error?.message || String(error)
       });
     }
   }
 
   return res.status(400).json({ error: 'Invalid action requested' });
+  } catch (fatalError: any) {
+    console.error('Fatal error in /api/auth:', fatalError);
+    return res.status(200).json({
+      success: false,
+      dbConnected: false,
+      message: fatalError?.message || String(fatalError)
+    });
+  }
 }

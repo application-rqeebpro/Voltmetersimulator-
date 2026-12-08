@@ -1,2 +1,2 @@
-export * from '../api/_db';
-export { default } from '../api/_db';
+export * from '../api/_db.js';
+export { default } from '../api/_db.js';
