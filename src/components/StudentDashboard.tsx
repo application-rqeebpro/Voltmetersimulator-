@@ -47,6 +47,7 @@ export type LabTabId =
   | 'pid'
   | 'robotics'
   | 'rover_3d'
+  | 'engineer_factory'
   | 'plc'
   | 'pneumatics'
   | 'arduino'
@@ -75,6 +76,7 @@ const VALID_INTERNAL_TABS: Set<string> = new Set([
   'pid',
   'robotics',
   'rover_3d',
+  'engineer_factory',
   'plc',
   'pneumatics',
   'arduino',
@@ -140,6 +142,8 @@ function getLabIcon(iconName: string) {
       return <Calculator className="w-6 h-6 text-indigo-600 dark:text-[#00d2ff]" />;
     case 'bot':
       return <Bot className="w-6 h-6 text-blue-600 dark:text-[#00d2ff]" />;
+    case 'wrench':
+      return <Wrench className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />;
     default:
       return <Cpu className="w-6 h-6 text-blue-600 dark:text-[#00d2ff]" />;
   }

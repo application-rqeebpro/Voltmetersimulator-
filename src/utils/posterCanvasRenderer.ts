@@ -218,7 +218,7 @@ function drawServiceArtwork(
       ctx.font = '800 28px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('13 SERVICES', cx, cy);
+      ctx.fillText('14 SERVICES', cx, cy);
       break;
     }
 
@@ -579,6 +579,89 @@ function drawServiceArtwork(
       ctx.fillStyle = '#38bdf8';
       ctx.font = 'bold 18px "JetBrains Mono", monospace';
       ctx.fillText('HC-SR04 DIST = 45 cm  •  3D ROVERKIT', cx, cy + 112);
+      break;
+    }
+
+    case 'engineer_factory': {
+      // Green cutting mat workbench background inside artwork frame
+      roundRectPath(ctx, cx - 235, cy - 105, 470, 210, 14);
+      ctx.fillStyle = '#0b826a';
+      ctx.fill();
+      ctx.strokeStyle = '#6ee7b7';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Metric mat grid
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 1;
+      for (let gx = -210; gx <= 210; gx += 35) {
+        ctx.beginPath();
+        ctx.moveTo(cx + gx, cy - 102);
+        ctx.lineTo(cx + gx, cy + 102);
+        ctx.stroke();
+      }
+      for (let gy = -80; gy <= 80; gy += 40) {
+        ctx.beginPath();
+        ctx.moveTo(cx - 230, cy + gy);
+        ctx.lineTo(cx + 230, cy + gy);
+        ctx.stroke();
+      }
+
+      // 4 Yellow-rim wheels
+      for (const [wx, wy] of [
+        [cx - 102, cy - 72],
+        [cx + 38, cy - 72],
+        [cx - 102, cy + 44],
+        [cx + 38, cy + 44],
+      ]) {
+        roundRectPath(ctx, wx, wy, 52, 26, 7);
+        ctx.fillStyle = '#111827';
+        ctx.fill();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      // 4 Yellow TT Motors inside chassis
+      for (const [mx, my] of [
+        [cx - 88, cy - 42],
+        [cx + 42, cy - 42],
+        [cx - 88, cy + 16],
+        [cx + 42, cy + 16],
+      ]) {
+        roundRectPath(ctx, mx, my, 42, 24, 4);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fill();
+      }
+
+      // Clear Acrylic Deck outline
+      roundRectPath(ctx, cx - 125, cy - 44, 248, 88, 14);
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.28)';
+      ctx.fill();
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Red L298N + Blue Arduino UNO
+      roundRectPath(ctx, cx - 72, cy - 22, 46, 44, 6);
+      ctx.fillStyle = '#dc2626';
+      ctx.fill();
+      roundRectPath(ctx, cx - 8, cy - 24, 64, 48, 6);
+      ctx.fillStyle = '#0284c7';
+      ctx.fill();
+
+      // Curved Jumper Wire highlight
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - 26, cy);
+      ctx.bezierCurveTo(cx - 16, cy - 48, cx + 10, cy - 48, cx + 18, cy - 16);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 17px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('10-STEP BUILD • PARTS • WIRING • CODE • DRIVE', cx, cy + 124);
       break;
     }
 

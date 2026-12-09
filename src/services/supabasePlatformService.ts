@@ -87,6 +87,16 @@ export const DEFAULT_LABS_SEED: LabItem[] = [
     sort_order: 6,
   },
   {
+    id: 'engineer_factory',
+    name: 'مصنع المهندس الذكي (بناء الروبوت 3D)',
+    description: 'ورشة تفاعلية من 10 خطوات لتجميع قطع الروبوت، عرض مواصفاتها، توصيل الأسلاك، رفع الكود، والقيادة الحية.',
+    url: 'internal://engineer_factory',
+    category: 'robotics',
+    icon: 'wrench',
+    is_active: true,
+    sort_order: 6,
+  },
+  {
     id: 'plc',
     name: 'معمل التحكم الصناعي والـ PLC (Ladder Logic)',
     description: 'برمجة المخطط السلمي Ladder Logic ومؤقتات الصناعة والمشغلات.',

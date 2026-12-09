@@ -28,6 +28,7 @@ import { LabReportModal } from './components/LabReportModal';
 import { VoltmeterSimulator } from './components/VoltmeterSimulator';
 import { CircuitWizardLab } from './components/CircuitWizardLab';
 import { RoverSimulatorLab } from './components/RoverSimulatorLab';
+import { EngineerFactoryLab } from './components/EngineerFactoryLab';
 
 import { StudentAuthModal } from './components/StudentAuthModal';
 import { OwnerPortalPage } from './components/OwnerPortalPage';
@@ -549,6 +550,7 @@ function StudentLabApp({ onReturnToAdminPortal }: StudentLabAppProps) {
                         { id: 'pid', label: '🎛️ تحكم PID' },
                         { id: 'robotics', label: '🦾 الذراع الروبوتي' },
                         { id: 'rover_3d', label: '🚗 محاكي الروبوت 3D' },
+                        { id: 'engineer_factory', label: '🛠️ مصنع المهندس الذكي' },
                         { id: 'plc', label: '🏭 معمل PLC' },
                         { id: 'pneumatics', label: '💨 نيوماتيك' },
                         { id: 'arduino', label: '🔌 أردوينو Uno' },
@@ -869,6 +871,18 @@ function StudentLabApp({ onReturnToAdminPortal }: StudentLabAppProps) {
           >
             <Bot className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff] shrink-0" />
             <span>محاكي الروبوت 3D</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('engineer_factory')}
+            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 font-bold ${
+              activeTab === 'engineer_factory'
+                ? 'bg-[#0b826a] text-white shadow-sm'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0a1329]'
+            }`}
+          >
+            <Wrench className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>مصنع المهندس الذكي</span>
           </button>
 
           <button
@@ -1282,6 +1296,9 @@ function StudentLabApp({ onReturnToAdminPortal }: StudentLabAppProps) {
 
         {/* Tab 4.5: 3D RoverKit Autonomous Simulator */}
         {activeTab === 'rover_3d' && <RoverSimulatorLab currentUser={currentUser} />}
+
+        {/* Tab 4.6: Smart Engineer Factory (10-Step 3D Kit Workbench) */}
+        {activeTab === 'engineer_factory' && <EngineerFactoryLab currentUser={currentUser} />}
 
         {/* Tab 5: Industrial PLC Ladder Lab */}
         {activeTab === 'plc' && <PLCLadderLab />}

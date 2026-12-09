@@ -83,6 +83,42 @@ const TechnicalVisualFallback: React.FC<{ service: PlatformServiceItem }> = ({ s
             <circle cx="172" cy="103" r="4" fill="#e2e8f0" />
           </svg>
         );
+      case 'engineer_factory':
+        return (
+          <svg viewBox="0 0 320 320" className="w-full h-full" aria-hidden="true">
+            <defs>
+              <linearGradient id="efMatBg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#085948" />
+                <stop offset="100%" stopColor="#0b826a" />
+              </linearGradient>
+            </defs>
+            <rect width="320" height="320" fill="url(#efMatBg)" />
+            <g stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1">
+              <path d="M0 64 H320 M0 128 H320 M0 192 H320 M0 256 H320 M64 0 V320 M128 0 V320 M192 0 V320 M256 0 V320" />
+            </g>
+            {/* 4 Yellow/Black Wheels */}
+            <rect x="74" y="88" width="26" height="44" rx="6" fill="#111827" stroke="#facc15" strokeWidth="2.5" />
+            <rect x="220" y="88" width="26" height="44" rx="6" fill="#111827" stroke="#facc15" strokeWidth="2.5" />
+            <rect x="74" y="162" width="26" height="44" rx="6" fill="#111827" stroke="#facc15" strokeWidth="2.5" />
+            <rect x="220" y="162" width="26" height="44" rx="6" fill="#111827" stroke="#facc15" strokeWidth="2.5" />
+            {/* 4 Yellow TT Motors */}
+            <rect x="104" y="98" width="22" height="28" rx="4" fill="#f59e0b" />
+            <rect x="194" y="98" width="22" height="28" rx="4" fill="#f59e0b" />
+            <rect x="104" y="168" width="22" height="28" rx="4" fill="#f59e0b" />
+            <rect x="194" y="168" width="22" height="28" rx="4" fill="#f59e0b" />
+            {/* Clear Acrylic Chassis */}
+            <rect x="108" y="82" width="104" height="132" rx="12" fill="#e0f2fe" fillOpacity="0.28" stroke="#bae6fd" strokeWidth="2.5" />
+            {/* Red L298N + Blue Arduino UNO */}
+            <rect x="134" y="156" width="52" height="38" rx="5" fill="#dc2626" />
+            <rect x="130" y="102" width="60" height="44" rx="5" fill="#0284c7" />
+            {/* Jumper Wire Arch */}
+            <path d="M148 156 C140 130, 178 130, 168 144" fill="none" stroke="#fde047" strokeWidth="3.5" strokeLinecap="round" />
+            {/* Front HC-SR04 Eyes */}
+            <rect x="136" y="72" width="48" height="12" rx="3" fill="#0369a1" stroke="#e0f2fe" strokeWidth="1.5" />
+            <circle cx="148" cy="78" r="3.5" fill="#f8fafc" />
+            <circle cx="172" cy="78" r="3.5" fill="#f8fafc" />
+          </svg>
+        );
       case 'pneumatics_lab':
         return (
           <svg viewBox="0 0 320 320" className="w-full h-full" aria-hidden="true">
