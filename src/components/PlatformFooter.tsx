@@ -98,16 +98,28 @@ export const PlatformFooter: React.FC<PlatformFooterProps> = ({ compact = false 
             </span>
           </div>
 
-          <a
-            href="https://www.rqeebpro.online"
-            target="_blank"
-            rel="noopener noreferrer"
-            dir="ltr"
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-50 dark:bg-[#0b1f42] text-blue-700 dark:text-[#00d2ff] border border-blue-200 dark:border-[#00d2ff]/30 font-mono font-bold hover:bg-blue-100 dark:hover:bg-[#112c5c] transition"
-          >
-            <Globe className="w-3.5 h-3.5" />
-            <span>www.rqeebpro.online</span>
-          </a>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <a
+              href="https://engaseel-lab.online"
+              dir="ltr"
+              title="المختبرات والمعامل الذكيه في اليمن - engaseel-lab.online"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 dark:bg-[#082421] text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-mono font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>engaseel-lab.online</span>
+            </a>
+
+            <a
+              href="https://www.rqeebpro.online"
+              target="_blank"
+              rel="noopener noreferrer"
+              dir="ltr"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-50 dark:bg-[#0b1f42] text-blue-700 dark:text-[#00d2ff] border border-blue-200 dark:border-[#00d2ff]/30 font-mono font-bold hover:bg-blue-100 dark:hover:bg-[#112c5c] transition"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>www.rqeebpro.online</span>
+            </a>
+          </div>
         </div>
 
         {/* Center/Left: Social Media Icons (@Rqeebpro) + WhatsApp */}

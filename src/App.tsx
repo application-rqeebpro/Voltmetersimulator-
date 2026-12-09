@@ -41,6 +41,7 @@ import { PlatformFooter } from './components/PlatformFooter';
 import { authStorage } from './services/authStorage';
 import { supabasePlatformService } from './services/supabasePlatformService';
 import { isAdminPortalContext } from './utils/portalRouting';
+import { resolveInitialTabFromPath, applyRouteSeoMetadata } from './utils/seoManager';
 
 import { 
   Cpu, 
@@ -83,8 +84,15 @@ import { useAppTheme } from './services/themeStorage';
 
 export default function App() {
   const [forceBrowseSite, setForceBrowseSite] = useState<boolean>(false);
+  const adminPortalActive = isAdminPortalContext() && !forceBrowseSite;
 
-  if (isAdminPortalContext() && !forceBrowseSite) {
+  React.useEffect(() => {
+    if (adminPortalActive && typeof document !== 'undefined') {
+      document.title = 'بوابة المالك | المختبرات والمعامل الذكيه – engaseel-lab.online';
+    }
+  }, [adminPortalActive]);
+
+  if (adminPortalActive) {
     return <OwnerPortalPage onBrowseSite={() => setForceBrowseSite(true)} />;
   }
 
@@ -110,8 +118,8 @@ function StudentLabApp({ onReturnToAdminPortal }: StudentLabAppProps) {
   const [selectedUniv, setSelectedUniv] = useState<UniversityInfo>(YEMENI_UNIVERSITIES[0]);
   const [selectedYear, setSelectedYear] = useState<AcademicYear | 'all'>('all');
 
-  // Active Main Navigation Tab (Defaults to Student Dashboard)
-  const [activeTab, setActiveTab] = useState<LabTabId>('dashboard');
+  // Active Main Navigation Tab (Resolved from SEO path or defaults to Student Dashboard)
+  const [activeTab, setActiveTab] = useState<LabTabId>(() => resolveInitialTabFromPath());
 
   // Currently Selected Experiment
   const [currentExp, setCurrentExp] = useState<Experiment>(EXPERIMENTS_CATALOG[0]);
@@ -178,6 +186,12 @@ function StudentLabApp({ onReturnToAdminPortal }: StudentLabAppProps) {
   const [showOwnerAdminModal, setShowOwnerAdminModal] = useState<boolean>(false);
 
   const [trialStatus, setTrialStatus] = useState(() => authStorage.getTrialStatus());
+
+  // Sync dynamic SEO title, description, keywords, OpenGraph & canonical URL
+  React.useEffect(() => {
+    const isInsideLab = Boolean(currentUser || isGuestPreview);
+    applyRouteSeoMetadata(activeTab, isInsideLab);
+  }, [activeTab, currentUser, isGuestPreview]);
 
   // Active 24-hour trial usage interval timer (User requirement: exit immediately when expired)
   React.useEffect(() => {
