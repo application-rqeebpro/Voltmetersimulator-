@@ -360,6 +360,18 @@ export const authStorage = {
     return Boolean(isGuestPreview && trial.isStarted && !trial.isExpired);
   },
 
+  // Check if identifier belongs to platform Owner
+  isOwnerIdentifier(identifier: string): boolean {
+    const clean = identifier.trim().toLowerCase().replace(/[\s+-]/g, '');
+    return (
+      clean === '785500075' ||
+      clean === '0785500075' ||
+      clean === '967785500075' ||
+      clean === 'owner' ||
+      clean === 'admin'
+    );
+  },
+
   // Full asynchronous login contacting Supabase -> Neon DB -> Local fallback
   async loginUserAsync(phone: string, password: string): Promise<{
     success: boolean;
@@ -370,6 +382,23 @@ export const authStorage = {
   }> {
     const cleanPhone = phone.trim();
     const cleanPass = password.trim();
+
+    // 0. Check Owner credentials first so Owner can enter and use the main site directly
+    if (this.isOwnerIdentifier(cleanPhone)) {
+      const ownerRes = this.loginOwner(cleanPass);
+      if (ownerRes.success && ownerRes.user) {
+        return {
+          success: true,
+          user: ownerRes.user,
+          message: 'مرحباً بك يا مالك المنصة! تم فتح جميع المختبرات والخدمات بصلاحية كاملة.',
+          dbConnected: isSupabaseConfigured
+        };
+      }
+      return {
+        success: false,
+        message: 'كلمة مرور المالك غير صحيحة.'
+      };
+    }
 
     // 1. Check Supabase profiles if configured
     if (isSupabaseConfigured) {
@@ -421,8 +450,22 @@ export const authStorage = {
   },
 
   loginUser(phone: string, password: string): { success: boolean; user?: StudentUser; message: string; notActivated?: boolean } {
-    const users = this.getUsers();
     const cleanPhone = phone.trim();
+    const cleanPass = password.trim();
+
+    if (this.isOwnerIdentifier(cleanPhone)) {
+      const ownerRes = this.loginOwner(cleanPass);
+      if (ownerRes.success && ownerRes.user) {
+        return {
+          success: true,
+          user: ownerRes.user,
+          message: 'مرحباً بك يا مالك المنصة! تم فتح جميع المختبرات والخدمات بصلاحية كاملة.'
+        };
+      }
+      return { success: false, message: 'كلمة مرور المالك غير صحيحة' };
+    }
+
+    const users = this.getUsers();
     const user = users.find(u => u.phone === cleanPhone);
 
     if (!user) {

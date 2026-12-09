@@ -29,6 +29,13 @@ export const OwnerServicesMarketingTab: React.FC = () => {
   const [isDownloadingAll, setIsDownloadingAll] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [previewService, setPreviewService] = useState<PlatformServiceItem | null>(null);
+  const [serviceFilter, setServiceFilter] = useState<'all' | 'new'>('all');
+
+  const newServicesCount = PLATFORM_SERVICES.filter((s) => s.isNew).length;
+  const visibleServices =
+    serviceFilter === 'new'
+      ? PLATFORM_SERVICES.filter((s) => s.isNew)
+      : PLATFORM_SERVICES;
 
   const generateAllPosters = useCallback(async (format: PosterFormat, theme: PosterTheme) => {
     setIsRenderingAll(true);
@@ -97,7 +104,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                 استوديو شرح الخدمات وتصاميم النشر على مواقع التواصل الاجتماعي
               </h4>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-[#f59e0b]/20 text-amber-800 dark:text-[#fbbf24] border border-amber-300 dark:border-[#f59e0b]/40">
-                10 تصاميم جاهزة للتحميل PNG
+                {PLATFORM_SERVICES.length} تصاميم جاهزة للتحميل PNG
               </span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -183,12 +190,38 @@ export const OwnerServicesMarketingTab: React.FC = () => {
               ☀️ نهاري أبيض احترافي
             </button>
           </div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">عرض الخدمات:</span>
+            <button
+              type="button"
+              onClick={() => setServiceFilter('all')}
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+                serviceFilter === 'all'
+                  ? 'bg-[#0055ea] text-white border-[#0055ea] shadow-xs'
+                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              الكل ({PLATFORM_SERVICES.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setServiceFilter('new')}
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition flex items-center gap-1 ${
+                serviceFilter === 'new'
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                  : 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-700 hover:bg-emerald-50'
+              }`}
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>الخدمات الجديدة ({newServicesCount})</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Services & Posters Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {PLATFORM_SERVICES.map((service, index) => {
+        {visibleServices.map((service, index) => {
           const posterSrc = postersMap[service.id];
           const isCopied = copiedId === service.id;
 
@@ -240,9 +273,16 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                 {/* Detailed Service Explanation */}
                 <div className="flex-1 min-w-0 space-y-2 text-right">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
-                      #{index + 1} • {service.badge}
-                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
+                        #{index + 1} • {service.badge}
+                      </span>
+                      {service.isNew && (
+                        <span className="px-2 py-0.5 rounded-lg text-[10px] font-black bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/40">
+                          جديد للترويج ✨
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[10px] font-mono text-slate-400">
                       {service.englishTag}
                     </span>
@@ -279,7 +319,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                     <span>نص المنشور الجاهز لمواقع التواصل:</span>
                   </span>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <button
                       type="button"
                       onClick={() => handleCopyCaption(service)}
@@ -292,6 +332,16 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                       {isCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                       <span>{isCopied ? 'تم النسخ!' : 'نسخ المنشور'}</span>
                     </button>
+
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(service.socialCaption)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#25D366]/15 hover:bg-[#25D366]/25 text-emerald-800 dark:text-[#25D366] border border-[#25D366]/40 flex items-center gap-1 transition"
+                    >
+                      <Share2 className="w-3 h-3" />
+                      <span>نشر واتساب</span>
+                    </a>
 
                     <button
                       type="button"

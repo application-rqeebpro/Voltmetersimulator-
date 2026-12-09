@@ -215,10 +215,10 @@ function drawServiceArtwork(
         ctx.stroke();
       }
       ctx.fillStyle = '#ffffff';
-      ctx.font = '800 30px "JetBrains Mono", monospace';
+      ctx.font = '800 28px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('10 LABS', cx, cy);
+      ctx.fillText('13 SERVICES', cx, cy);
       break;
     }
 
@@ -492,6 +492,203 @@ function drawServiceArtwork(
       ctx.font = 'bold 18px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
       ctx.fillText('XYZ = (240, 115, 310) mm', cx + 15, cy + 125);
+      break;
+    }
+
+    case 'rover_3d': {
+      // 4-wheel RoverKit chassis in top-isometric floor + HC-SR04 waves + obstacle block
+      ctx.strokeStyle = 'rgba(0, 210, 255, 0.22)';
+      ctx.lineWidth = 1.5;
+      for (let gx = -220; gx <= 220; gx += 44) {
+        ctx.beginPath();
+        ctx.moveTo(cx + gx, cy - 105);
+        ctx.lineTo(cx + gx, cy + 95);
+        ctx.stroke();
+      }
+      for (let gy = -90; gy <= 90; gy += 45) {
+        ctx.beginPath();
+        ctx.moveTo(cx - 220, cy + gy);
+        ctx.lineTo(cx + 220, cy + gy);
+        ctx.stroke();
+      }
+
+      // Rover wheels
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 3;
+      for (const [wx, wy] of [
+        [cx - 150, cy - 58],
+        [cx - 50, cy - 58],
+        [cx - 150, cy + 34],
+        [cx - 50, cy + 34]
+      ]) {
+        roundRectPath(ctx, wx, wy, 42, 24, 6);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Rover body
+      roundRectPath(ctx, cx - 155, cy - 36, 152, 72, 14);
+      ctx.fillStyle = '#0284c7';
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Rover controller module
+      roundRectPath(ctx, cx - 125, cy - 20, 76, 40, 8);
+      ctx.fillStyle = '#0f172a';
+      ctx.fill();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // HC-SR04 Dual Sensor Eyes on front right
+      roundRectPath(ctx, cx - 4, cy - 26, 22, 52, 6);
+      ctx.fillStyle = '#0ea5e9';
+      ctx.fill();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(cx + 7, cy - 11, 6, 0, Math.PI * 2);
+      ctx.arc(cx + 7, cy + 11, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ultrasonic waves hitting obstacle
+      ctx.strokeStyle = '#00d2ff';
+      ctx.lineWidth = 3.5;
+      for (const r of [34, 60, 86]) {
+        ctx.beginPath();
+        ctx.arc(cx + 18, cy, r, -0.52, 0.52);
+        ctx.stroke();
+      }
+
+      // Obstacle Cube
+      roundRectPath(ctx, cx + 128, cy - 42, 84, 84, 12);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fill();
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = '#040915';
+      ctx.font = '900 17px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('BOX', cx + 170, cy);
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 18px "JetBrains Mono", monospace';
+      ctx.fillText('HC-SR04 DIST = 45 cm  •  3D ROVERKIT', cx, cy + 112);
+      break;
+    }
+
+    case 'academic_map': {
+      // Connected 5-year academic node roadmap (Y1 -> Y2 -> Y3 -> Y4 -> Y5)
+      const nodes = [
+        { x: cx - 180, y: cy + 32, tag: 'Y1', sub: 'BASE' },
+        { x: cx - 90, y: cy - 38, tag: 'Y2', sub: 'ELEC' },
+        { x: cx, y: cy + 28, tag: 'Y3', sub: 'SENS' },
+        { x: cx + 90, y: cy - 42, tag: 'Y4', sub: 'PLC' },
+        { x: cx + 180, y: cy + 22, tag: 'Y5', sub: 'ROBO' }
+      ];
+
+      // Connecting glowing track
+      ctx.strokeStyle = '#00d2ff';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      nodes.forEach((n, idx) => {
+        if (idx === 0) ctx.moveTo(n.x, n.y);
+        else ctx.lineTo(n.x, n.y);
+      });
+      ctx.stroke();
+
+      // Year nodes
+      nodes.forEach((n, idx) => {
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, 32, 0, Math.PI * 2);
+        ctx.fillStyle = idx === 4 ? '#f59e0b' : '#0b2a68';
+        ctx.fill();
+        ctx.strokeStyle = idx === 4 ? '#fde68a' : '#38bdf8';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        ctx.fillStyle = idx === 4 ? '#040915' : '#ffffff';
+        ctx.font = '900 20px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(n.tag, n.x, n.y - 6);
+
+        ctx.fillStyle = idx === 4 ? '#451a03' : '#7dd3fc';
+        ctx.font = 'bold 12px "JetBrains Mono", monospace';
+        ctx.fillText(n.sub, n.x, n.y + 13);
+      });
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 18px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('5-YEAR MECHATRONICS ACADEMIC ROADMAP', cx, cy + 108);
+      break;
+    }
+
+    case 'digital_library': {
+      // 3 crisp square knowledge modules: PDF Book, Video Player, Reference Sheet
+      // Left: Engineering Book
+      roundRectPath(ctx, cx - 220, cy - 82, 132, 160, 14);
+      ctx.fillStyle = '#0f2957';
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(cx - 202, cy - 58, 96, 14);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(cx - 202, cy - 30, 82, 8);
+      ctx.fillRect(cx - 202, cy - 12, 90, 8);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 18px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('E-BOOK', cx - 154, cy + 44);
+
+      // Center: Video Lesson Card
+      roundRectPath(ctx, cx - 66, cy - 92, 136, 178, 16);
+      ctx.fillStyle = '#064e3b';
+      ctx.fill();
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx + 2, cy - 18, 30, 0, Math.PI * 2);
+      ctx.fillStyle = '#10b981';
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(cx - 6, cy - 32);
+      ctx.lineTo(cx + 18, cy - 18);
+      ctx.lineTo(cx - 6, cy - 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.font = 'bold 18px "JetBrains Mono", monospace';
+      ctx.fillText('VIDEO LAB', cx + 2, cy + 48);
+
+      // Right: Reference Formulas Sheet
+      roundRectPath(ctx, cx + 92, cy - 82, 132, 160, 14);
+      ctx.fillStyle = '#1e1b4b';
+      ctx.fill();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = '#fde68a';
+      ctx.font = 'bold 19px "JetBrains Mono", monospace';
+      ctx.fillText('V = I·R', cx + 158, cy - 36);
+      ctx.fillText('f = 1/2πRC', cx + 158, cy + 2);
+      ctx.fillStyle = '#a5b4fc';
+      ctx.font = 'bold 16px "JetBrains Mono", monospace';
+      ctx.fillText('DOCS & PDF', cx + 158, cy + 44);
+
+      ctx.fillStyle = '#34d399';
+      ctx.font = 'bold 17px "JetBrains Mono", monospace';
+      ctx.fillText('SQUARE WORKSPACE  •  LIBRARY & TOOLS', cx, cy + 114);
       break;
     }
 

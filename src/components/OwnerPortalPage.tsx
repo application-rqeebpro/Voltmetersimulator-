@@ -19,7 +19,11 @@ import { OwnerAdminModal } from './OwnerAdminModal';
 import { PlatformFooter } from './PlatformFooter';
 import { ADMIN_PORTAL_HOST, getStudentPortalOrigin } from '../utils/portalRouting';
 
-export const OwnerPortalPage: React.FC = () => {
+interface OwnerPortalPageProps {
+  onBrowseSite?: () => void;
+}
+
+export const OwnerPortalPage: React.FC<OwnerPortalPageProps> = ({ onBrowseSite }) => {
   const { isDark, toggleTheme } = useAppTheme();
   const [ownerUser, setOwnerUser] = useState<StudentUser | null>(() => {
     const saved = authStorage.getCurrentUser();
@@ -142,14 +146,25 @@ export const OwnerPortalPage: React.FC = () => {
               <span className="hidden sm:inline">{isDark ? 'نهاري (أساسي)' : 'ليلي (اختياري)'}</span>
             </button>
 
-            <a
-              href={studentPortalUrl}
-              className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-[#0e2554] dark:hover:bg-[#153472] text-blue-700 dark:text-[#00d2ff] border border-blue-200 dark:border-[#00d2ff]/30 text-xs font-bold flex items-center gap-1.5 transition"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>موقع المختبر الرئيسي</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
+            {ownerUser && onBrowseSite ? (
+              <button
+                type="button"
+                onClick={onBrowseSite}
+                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#0088ff] to-[#0055ea] hover:from-[#0077ee] hover:to-[#0044cc] text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition whitespace-nowrap"
+              >
+                <Globe className="w-3.5 h-3.5" />
+                <span>دخول وتصفح المختبرات</span>
+              </button>
+            ) : (
+              <a
+                href={studentPortalUrl}
+                className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-[#0e2554] dark:hover:bg-[#153472] text-blue-700 dark:text-[#00d2ff] border border-blue-200 dark:border-[#00d2ff]/30 text-xs font-bold flex items-center gap-1.5 transition"
+              >
+                <Globe className="w-3.5 h-3.5" />
+                <span>موقع المختبر الرئيسي</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
 
             {ownerUser && (
               <button
@@ -173,6 +188,7 @@ export const OwnerPortalPage: React.FC = () => {
             standalone={true}
             onClose={handleLogout}
             onLogout={handleLogout}
+            onBrowseSite={onBrowseSite}
           />
         ) : (
           <div className="min-h-[70vh] flex items-center justify-center">

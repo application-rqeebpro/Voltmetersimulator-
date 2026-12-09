@@ -22,6 +22,10 @@ import {
   Layers,
   Code2,
   Bot,
+  Activity,
+  BatteryCharging,
+  Printer,
+  Wrench,
 } from 'lucide-react';
 import {
   LabItem,
@@ -53,6 +57,14 @@ interface StudentDashboardProps {
   trialStatus: TrialStatus;
   onEnterLab: (tabId: LabTabId) => void;
   onOpenActivationModal?: () => void;
+  showOscilloscope?: boolean;
+  showMultimeter?: boolean;
+  showPowerSupply?: boolean;
+  onToggleOscilloscope?: () => void;
+  onToggleMultimeter?: () => void;
+  onTogglePowerSupply?: () => void;
+  onOpenAIAdvisor?: () => void;
+  onOpenReportModal?: () => void;
 }
 
 const VALID_INTERNAL_TABS: Set<string> = new Set([
@@ -70,30 +82,66 @@ const VALID_INTERNAL_TABS: Set<string> = new Set([
   'calculators',
 ]);
 
+type LabCategoryFilter = 'all' | 'circuits' | 'robotics_ctrl' | 'automation' | 'study';
+
+function matchesLabCategoryFilter(category: string, filter: LabCategoryFilter): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'circuits') return category === 'electronics' || category === 'circuits';
+  if (filter === 'robotics_ctrl') return category === 'robotics' || category === 'control';
+  if (filter === 'automation') return category === 'plc' || category === 'pneumatics' || category === 'embedded';
+  if (filter === 'study') return category === 'curriculum' || category === 'math';
+  return true;
+}
+
+function getCategoryLabelAr(category: string): string {
+  switch (category) {
+    case 'electronics':
+      return 'إلكترونيات';
+    case 'circuits':
+      return 'دوائر كهربائية';
+    case 'robotics':
+      return 'روبوتات';
+    case 'control':
+      return 'أنظمة تحكم';
+    case 'plc':
+      return 'أتمتة PLC';
+    case 'pneumatics':
+      return 'نيوماتيك';
+    case 'embedded':
+      return 'أنظمة مدمجة';
+    case 'curriculum':
+      return 'منهج جامعي';
+    case 'math':
+      return 'حاسبات';
+    default:
+      return 'مختبر هندسي';
+  }
+}
+
 function getLabIcon(iconName: string) {
   switch (iconName) {
     case 'sparkles':
-      return <Sparkles className="w-5 h-5 text-amber-400" />;
+      return <Sparkles className="w-6 h-6 text-amber-500 dark:text-amber-400" />;
     case 'zap':
-      return <Zap className="w-5 h-5 text-[#00d2ff]" />;
+      return <Zap className="w-6 h-6 text-blue-600 dark:text-[#00d2ff]" />;
     case 'gauge':
-      return <Gauge className="w-5 h-5 text-amber-400" />;
+      return <Gauge className="w-6 h-6 text-amber-600 dark:text-amber-400" />;
     case 'sliders':
-      return <Sliders className="w-5 h-5 text-[#00d2ff]" />;
+      return <Sliders className="w-6 h-6 text-blue-600 dark:text-[#00d2ff]" />;
     case 'compass':
-      return <Compass className="w-5 h-5 text-amber-400" />;
+      return <Compass className="w-6 h-6 text-cyan-600 dark:text-cyan-400" />;
     case 'wind':
-      return <Wind className="w-5 h-5 text-[#00d2ff]" />;
+      return <Wind className="w-6 h-6 text-sky-600 dark:text-[#00d2ff]" />;
     case 'code':
-      return <Code2 className="w-5 h-5 text-emerald-400" />;
+      return <Code2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />;
     case 'book':
-      return <BookOpen className="w-5 h-5 text-amber-400" />;
+      return <BookOpen className="w-6 h-6 text-amber-600 dark:text-amber-400" />;
     case 'calculator':
-      return <Calculator className="w-5 h-5 text-[#00d2ff]" />;
+      return <Calculator className="w-6 h-6 text-indigo-600 dark:text-[#00d2ff]" />;
     case 'bot':
-      return <Bot className="w-5 h-5 text-[#00d2ff]" />;
+      return <Bot className="w-6 h-6 text-blue-600 dark:text-[#00d2ff]" />;
     default:
-      return <Cpu className="w-5 h-5 text-[#00d2ff]" />;
+      return <Cpu className="w-6 h-6 text-blue-600 dark:text-[#00d2ff]" />;
   }
 }
 
@@ -102,6 +150,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   trialStatus,
   onEnterLab,
   onOpenActivationModal,
+  showOscilloscope = false,
+  showMultimeter = false,
+  showPowerSupply = false,
+  onToggleOscilloscope,
+  onToggleMultimeter,
+  onTogglePowerSupply,
+  onOpenAIAdvisor,
+  onOpenReportModal,
 }) => {
   const studentKey = currentUser?.id || 'guest_trial_student';
   const [labs, setLabs] = useState<LabItem[]>([]);
@@ -115,6 +171,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     watched_video_ids: [],
   });
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [labFilter, setLabFilter] = useState<LabCategoryFilter>('all');
   const [libraryFilter, setLibraryFilter] = useState<'all' | LabResourceType>('all');
   const [librarySearch, setLibrarySearch] = useState<string>('');
 
@@ -141,6 +198,26 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       active = false;
     };
   }, [studentKey, currentUser?.phone]);
+
+  // Include Academic Map inside the square services/labs hub so students find everything in one place
+  const allLabsAndMap = useMemo(() => {
+    const hasMap = labs.some((l) => l.id === 'academic_map');
+    const academicMapEntry: LabItem = {
+      id: 'academic_map',
+      name: 'خريطة الميكاترونكس الأكاديمية',
+      description: 'دليل تفاعلي لجميع مواد وتخصصات الميكاترونكس من السنة الأولى حتى التخرج.',
+      url: 'internal://academic_map',
+      category: 'curriculum',
+      icon: 'compass',
+      is_active: true,
+      sort_order: 11,
+    };
+    return hasMap ? labs : [...labs, academicMapEntry];
+  }, [labs]);
+
+  const filteredLabs = useMemo(() => {
+    return allLabsAndMap.filter((lab) => matchesLabCategoryFilter(lab.category, labFilter));
+  }, [allLabsAndMap, labFilter]);
 
   const filteredResources = useMemo(() => {
     return resources.filter((item) => {
@@ -197,244 +274,372 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     }
   };
 
+  const scrollToSection = (sectionId: string) => {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const remainingHours = Math.floor(trialStatus.remainingSeconds / 3600);
   const remainingMinutes = Math.floor((trialStatus.remainingSeconds % 3600) / 60);
 
-  return (
-    <div className="space-y-6 pb-8">
-      {/* 1. Student Welcome & Glassmorphic Hero Header */}
-      <section className="glass-panel rounded-3xl p-5 sm:p-7 relative overflow-hidden">
-        <div className="absolute -top-16 -right-16 w-60 h-60 bg-[#0088ff]/15 dark:bg-[#00d2ff]/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-16 -left-16 w-56 h-56 bg-[#f59e0b]/15 rounded-full blur-3xl pointer-events-none" />
+  const labTools = [
+    {
+      id: 'tool_scope',
+      title: 'راسم الإشارة (Oscilloscope)',
+      subtitle: 'عرض وتحليل الموجات والترددات ثنائية القناة',
+      category: 'جهاز قياس',
+      isActive: showOscilloscope,
+      icon: <Activity className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />,
+      actionLabel: showOscilloscope ? 'مفعّل بالأعلى ✓' : 'تشغيل الراسم',
+      onClick: () => onToggleOscilloscope?.(),
+    },
+    {
+      id: 'tool_dmm',
+      title: 'الأفوميتر والأوميتر (DMM / Ω)',
+      subtitle: 'قياس الجهد والتيار والمقاومات والاستمرارية',
+      category: 'جهاز قياس',
+      isActive: showMultimeter,
+      icon: <Gauge className="w-6 h-6 text-amber-600 dark:text-amber-400" />,
+      actionLabel: showMultimeter ? 'مفعّل بالأعلى ✓' : 'تشغيل الأفوميتر',
+      onClick: () => onToggleMultimeter?.(),
+    },
+    {
+      id: 'tool_dc',
+      title: 'مجهز القدرة (DC Power)',
+      subtitle: 'ضبط جهد التغذية وحد التيار للدوائر',
+      category: 'مصدر طاقة',
+      isActive: showPowerSupply,
+      icon: <BatteryCharging className="w-6 h-6 text-rose-600 dark:text-rose-400" />,
+      actionLabel: showPowerSupply ? 'مفعّل بالأعلى ✓' : 'تشغيل المصدر',
+      onClick: () => onTogglePowerSupply?.(),
+    },
+    {
+      id: 'tool_ai',
+      title: 'المشرف المعملي الذكي (AI)',
+      subtitle: 'اسأل عن المعادلات وبدائل القطع في اليمن',
+      category: 'مساعد ذكي',
+      isActive: false,
+      icon: <Bot className="w-6 h-6 text-blue-600 dark:text-[#00d2ff]" />,
+      actionLabel: 'فتح المحادثة',
+      onClick: () => onOpenAIAdvisor?.(),
+    },
+    {
+      id: 'tool_pdf',
+      title: 'تقرير المختبر الرسمي (PDF)',
+      subtitle: 'توليد وطباعة تقرير عملي باسمك وجامعتك',
+      category: 'تقارير جامعية',
+      isActive: false,
+      icon: <Printer className="w-6 h-6 text-amber-600 dark:text-[#f59e0b]" />,
+      actionLabel: 'إنشاء تقرير',
+      onClick: () => onOpenReportModal?.(),
+    },
+    {
+      id: 'tool_map',
+      title: 'خريطة الميكاترونكس الأكاديمية',
+      subtitle: 'تصفح المواد والتخصصات حسب السنة الدراسية',
+      category: 'مسار دراسي',
+      isActive: false,
+      icon: <Compass className="w-6 h-6 text-cyan-600 dark:text-cyan-400" />,
+      actionLabel: 'استعراض الخريطة',
+      onClick: () => onEnterLab('academic_map'),
+    },
+  ];
 
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="space-y-2.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-black bg-blue-500/10 dark:bg-[#00d2ff]/15 text-blue-700 dark:text-[#00d2ff] border border-blue-400/30 dark:border-[#00d2ff]/30">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span>لوحة تحكم الطالب الذكية • المختبرات والمعامل الذكيه في اليمن</span>
+  return (
+    <div className="space-y-7 pb-10">
+      {/* 1. Student Welcome Header + Compact Quick Wayfinding */}
+      <section className="glass-panel rounded-3xl p-5 sm:p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-blue-700 dark:text-[#00d2ff]">
+              <span>لوحة الطالب الموحدة</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-slate-600 dark:text-slate-300 font-medium">
+                {currentUser?.university || 'جامعات اليمن الهندسية'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="text-slate-600 dark:text-slate-300 font-medium">
+                السنة {currentUser?.academicYear || 1}
+              </span>
             </div>
 
-            <h2 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight text-balance">
               أهلاً بك،{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-l from-[#0088ff] to-[#00d2ff] dark:from-[#00d2ff] dark:to-[#fbbf24]">
-                {currentUser ? currentUser.name : 'مهندس المستقبل (الفترة التجريبية)'}
+              <span className="text-blue-700 dark:text-[#00d2ff]">
+                {currentUser ? currentUser.name : 'مهندس المستقبل'}
               </span>
             </h2>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 font-semibold">
-                <GraduationCap className="w-3.5 h-3.5 text-amber-500" />
-                <span>{currentUser?.university || 'جامعات اليمن الهندسية'}</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 font-semibold">
-                <Layers className="w-3.5 h-3.5 text-[#00d2ff]" />
-                <span>المستوى الدراسي: السنة {currentUser?.academicYear || 1}</span>
-              </span>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
               {currentUser ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-black">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>اشتراك فعّال ومعتمد</span>
+                <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-bold">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>
+                    {currentUser.role === 'owner'
+                      ? 'صلاحية المالك الكاملة — تصفح واستخدام جميع الخدمات'
+                      : 'اشتراك فعّال ومعتمد'}
+                  </span>
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 font-black">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>
-                    تجربة مجانية: متبقي {remainingHours}س و {remainingMinutes}د
+                <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300 font-bold">
+                  <Clock className="w-4 h-4 shrink-0" />
+                  <span className="tabular-nums">
+                    فترة تجربة مجانية: متبقي {remainingHours}س و {remainingMinutes}د
                   </span>
                 </span>
               )}
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">|</span>
+              <span className="inline-flex items-center gap-1 font-semibold tabular-nums">
+                <Award className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff]" />
+                <span>المختبرات المنجزة: {stats.completed_labs}</span>
+              </span>
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">|</span>
+              <span className="inline-flex items-center gap-1 font-semibold tabular-nums">
+                <Video className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <span>المراجع المشاهدة: {stats.watched_videos}</span>
+              </span>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => onEnterLab('circuit_wizard')}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#0088ff] to-[#0055ea] hover:from-[#0077ee] hover:to-[#0044cc] text-white text-xs font-black flex items-center gap-2 shadow-lg shadow-[#0088ff]/25 border border-[#00d2ff]/40 transition active:scale-95"
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#0088ff] to-[#0055ea] hover:from-[#0077ee] hover:to-[#0044cc] text-white text-xs font-black flex items-center gap-2 shadow-md shadow-[#0088ff]/20 transition whitespace-nowrap shrink-0"
             >
-              <PlayCircle className="w-4 h-4" />
-              <span>تشغيل المختبر الواقعي فوراً</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onEnterLab('academic_map')}
-              className="px-4 py-2.5 rounded-xl bg-cyan-50 hover:bg-cyan-100 dark:bg-[#0e2554] dark:hover:bg-[#153472] text-cyan-800 dark:text-[#00d2ff] text-xs font-black flex items-center gap-2 border border-cyan-300 dark:border-[#00d2ff]/40 shadow-sm transition active:scale-95"
-            >
-              <Compass className="w-4 h-4" />
-              <span>خريطة الميكاترونكس الأكاديمية</span>
+              <PlayCircle className="w-4 h-4 shrink-0" />
+              <span>دخول المختبر الواقعي</span>
             </button>
 
             {!currentUser && onOpenActivationModal && (
               <button
                 type="button"
                 onClick={onOpenActivationModal}
-                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#f59e0b] to-[#fbbf24] text-[#040915] text-xs font-black flex items-center gap-2 shadow-lg shadow-[#f59e0b]/25 transition active:scale-95"
+                className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#040915] text-xs font-black flex items-center gap-2 transition whitespace-nowrap shrink-0"
               >
-                <Sparkles className="w-4 h-4" />
-                <span>تفعيل الاشتراك الدائم</span>
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>تفعيل الاشتراك</span>
               </button>
             )}
           </div>
         </div>
-      </section>
 
-      {/* 2. Statistics Cards (Fetched from student_statistics) */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="glass-panel rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4 hover:border-[#00d2ff]/50 transition">
-          <div className="space-y-1">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 block">
-              المختبرات المنجزة
-            </span>
-            <div className="text-3xl font-black text-slate-900 dark:text-white font-mono">
-              {stats.completed_labs}
-            </div>
-            <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold block">
-              من أصل {labs.length || 10} مختبرات متاحة
-            </span>
-          </div>
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#0088ff]/20 to-[#00d2ff]/20 border border-[#00d2ff]/30 flex items-center justify-center shrink-0">
-            <Award className="w-6 h-6 text-[#0088ff] dark:text-[#00d2ff]" />
-          </div>
-        </div>
-
-        <div className="glass-panel rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4 hover:border-amber-400/50 transition">
-          <div className="space-y-1">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 block">
-              الفيديوهات والمراجع المشاهدة
-            </span>
-            <div className="text-3xl font-black text-slate-900 dark:text-white font-mono">
-              {stats.watched_videos}
-            </div>
-            <span className="text-[11px] text-amber-600 dark:text-amber-400 font-bold block">
-              إجمالي عناصر المكتبة: {resources.length}
-            </span>
-          </div>
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500/20 to-amber-300/20 border border-amber-400/30 flex items-center justify-center shrink-0">
-            <Video className="w-6 h-6 text-amber-600 dark:text-amber-400" />
-          </div>
-        </div>
-
-        <div className="glass-panel rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4 hover:border-emerald-400/50 transition">
-          <div className="space-y-1">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 block">
-              نسبة التقدم العملي
-            </span>
-            <div className="text-3xl font-black text-slate-900 dark:text-white font-mono">
-              {labs.length > 0 ? Math.min(100, Math.round((stats.completed_labs / labs.length) * 100)) : 0}%
-            </div>
-            <span className="text-[11px] text-blue-600 dark:text-[#00d2ff] font-bold block">
-              مزامنة فورية مع سجل الطالب
-            </span>
-          </div>
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-400/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
-          </div>
+        {/* Fast Section Jump Directory so Students Never Get Lost */}
+        <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800/80 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-1">
+            الوصول السريع:
+          </span>
+          <button
+            type="button"
+            onClick={() => scrollToSection('dashboard-services-grid')}
+            className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-[#0e2554] dark:hover:bg-[#163472] text-blue-800 dark:text-[#00d2ff] text-xs font-bold transition whitespace-nowrap shrink-0 flex items-center gap-1.5"
+          >
+            <Cpu className="w-3.5 h-3.5 shrink-0" />
+            <span>الخدمات والمختبرات ({allLabsAndMap.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToSection('dashboard-tools-grid')}
+            className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 text-xs font-bold transition whitespace-nowrap shrink-0 flex items-center gap-1.5"
+          >
+            <Wrench className="w-3.5 h-3.5 shrink-0" />
+            <span>أدوات المختبر والقياس ({labTools.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToSection('dashboard-library-grid')}
+            className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 text-xs font-bold transition whitespace-nowrap shrink-0 flex items-center gap-1.5"
+          >
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+            <span>المكتبة والمراجع ({resources.length})</span>
+          </button>
         </div>
       </section>
 
-      {/* 3. Available Laboratories Section (from `labs` table) */}
-      <section className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
+      {/* 2. SERVICES & LABORATORIES — Square Cards Grid */}
+      <section id="dashboard-services-grid" className="space-y-4 scroll-mt-28">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-0.5">
             <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-              <Cpu className="w-5 h-5 text-[#0088ff] dark:text-[#00d2ff]" />
-              <span>المختبرات المتاحة</span>
+              <Cpu className="w-5 h-5 text-blue-600 dark:text-[#00d2ff] shrink-0" />
+              <span>الخدمات والمختبرات الهندسية</span>
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              اختر المختبر الهندسي المطلوب للدخول إلى بيئة المحاكاة والتطبيق العملي مباشرة
+              اختر أي بطاقة للدخول المباشر إلى بيئة المحاكاة والتطبيق العملي
             </p>
           </div>
-          <span className="text-xs font-bold px-3 py-1 rounded-xl bg-blue-500/10 dark:bg-[#00d2ff]/10 text-blue-700 dark:text-[#00d2ff] border border-blue-400/25 self-start sm:self-auto">
-            {labs.length} مختبرات نشطة
-          </span>
+
+          {/* Interactive Category Segmented Filter */}
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#0a1329] border border-slate-200 dark:border-slate-800 overflow-x-auto no-scrollbar text-xs font-bold">
+            {[
+              { id: 'all', label: 'الكل' },
+              { id: 'circuits', label: 'الدوائر والقياس' },
+              { id: 'robotics_ctrl', label: 'الروبوتات والتحكم' },
+              { id: 'automation', label: 'PLC والأردوينو' },
+              { id: 'study', label: 'المناهج والحاسبات' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setLabFilter(tab.id as LabCategoryFilter)}
+                className={`px-3 py-1.5 rounded-lg transition whitespace-nowrap shrink-0 ${
+                  labFilter === tab.id
+                    ? 'bg-[#0055ea] text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="glass-panel rounded-2xl p-5 h-44 animate-pulse" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <div
+                key={n}
+                className="aspect-square rounded-2xl bg-white dark:bg-[#0a1329] border border-slate-200 dark:border-slate-800 p-4 animate-pulse"
+              />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {labs.map((lab) => {
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+            {filteredLabs.map((lab) => {
               const isCompleted = stats.completed_lab_ids.includes(lab.id);
               return (
-                <div
+                <button
                   key={lab.id}
-                  className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-[#00d2ff]/60 dark:hover:shadow-[0_0_24px_-6px_rgba(0,210,255,0.35)] transition group"
+                  type="button"
+                  onClick={() => handleOpenLab(lab)}
+                  className="group aspect-square w-full rounded-2xl bg-white dark:bg-[#0b152d] border border-slate-200 dark:border-[#00d2ff]/25 hover:border-blue-500 dark:hover:border-[#00d2ff] p-3.5 sm:p-4 flex flex-col justify-between text-right transition-transform duration-200 hover:-translate-y-1 shadow-sm hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0088ff]"
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                        {getLabIcon(lab.icon)}
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        {isCompleted && (
-                          <span className="px-2 py-0.5 rounded-lg text-[10px] font-black bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>منجز</span>
-                          </span>
-                        )}
-                        <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-blue-500/10 dark:bg-[#00d2ff]/10 text-blue-700 dark:text-[#00d2ff] border border-blue-400/25 uppercase font-mono">
-                          {lab.category}
-                        </span>
-                      </div>
+                  {/* Top: Square Icon + Unboxed Category/Done Metadata */}
+                  <div className="flex items-start justify-between gap-2 w-full">
+                    <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-[#071024] border border-slate-200 dark:border-slate-800 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                      {getLabIcon(lab.icon)}
                     </div>
 
-                    <h4 className="text-sm font-black text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-[#00d2ff] transition">
+                    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 text-left leading-tight">
+                      <span className="block">{getCategoryLabelAr(lab.category)}</span>
+                      {isCompleted && (
+                        <span className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400 font-bold mt-0.5">
+                          <CheckCircle2 className="w-3 h-3 shrink-0" />
+                          <span>منجز</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Middle: Concise Title + Short Summary */}
+                  <div className="space-y-1 my-auto py-1">
+                    <h4 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-[#00d2ff] transition-colors line-clamp-2 leading-snug">
                       {lab.name}
                     </h4>
-
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed hidden sm:block">
                       {lab.description}
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleOpenLab(lab)}
-                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#0088ff] to-[#0055ea] hover:from-[#0077ee] hover:to-[#0044cc] text-white text-xs font-black flex items-center justify-center gap-2 shadow-md shadow-[#0088ff]/20 border border-[#00d2ff]/30 transition active:scale-[0.98]"
-                  >
+                  {/* Bottom: Clean Action Footer */}
+                  <div className="w-full pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-black text-blue-700 dark:text-[#00d2ff]">
                     <span>دخول المختبر</span>
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                    <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1 shrink-0" />
+                  </div>
+                </button>
               );
             })}
           </div>
         )}
       </section>
 
-      {/* 4. Library & References Section (from `library_resources` table) */}
-      <section className="glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
+      {/* 3. LAB TOOLS & INSTRUMENTS — Square Cards Grid */}
+      <section id="dashboard-tools-grid" className="space-y-4 scroll-mt-28">
+        <div className="space-y-0.5">
+          <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <Wrench className="w-5 h-5 text-amber-600 dark:text-[#f59e0b] shrink-0" />
+            <span>أدوات المختبر والقياس والمساعدة</span>
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            أجهزة القياس الحية والمشرف الذكي وتوليد التقارير في بطاقات سريعة الوصول
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
+          {labTools.map((tool) => (
+            <button
+              key={tool.id}
+              type="button"
+              onClick={tool.onClick}
+              className={`group aspect-square w-full rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between text-right transition-transform duration-200 hover:-translate-y-1 shadow-sm hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0088ff] border ${
+                tool.isActive
+                  ? 'bg-blue-50 dark:bg-[#0e2554] border-blue-500 dark:border-[#00d2ff] ring-1 ring-blue-500/30'
+                  : 'bg-white dark:bg-[#0b152d] border-slate-200 dark:border-[#00d2ff]/25 hover:border-blue-500 dark:hover:border-[#00d2ff]'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2 w-full">
+                <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-[#071024] border border-slate-200 dark:border-slate-800 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  {tool.icon}
+                </div>
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  {tool.category}
+                </span>
+              </div>
+
+              <div className="space-y-1 my-auto py-1">
+                <h4 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white leading-snug line-clamp-2">
+                  {tool.title}
+                </h4>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed hidden sm:block">
+                  {tool.subtitle}
+                </p>
+              </div>
+
+              <div
+                className={`w-full pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] font-black ${
+                  tool.isActive
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-blue-700 dark:text-[#00d2ff]'
+                }`}
+              >
+                <span>{tool.actionLabel}</span>
+                <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1 shrink-0" />
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* 4. ENGINEERING LIBRARY & REFERENCES — Square Cards Grid */}
+      <section id="dashboard-library-grid" className="space-y-4 scroll-mt-28">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-0.5">
             <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-amber-500" />
+              <BookOpen className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>المكتبة والمراجع الهندسية</span>
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              كتب، شروحات فيديو، ومراجع معتمدة مصنفة لدعم مسيرتك في الميكاترونكس
+              كتب، شروحات فيديو، وجداول مرجعية منظمة في بطاقات مربعة سهلة التصفح
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             {/* Search Input */}
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={librarySearch}
                 onChange={(e) => setLibrarySearch(e.target.value)}
-                placeholder="ابحث في الكتب والفيديوهات..."
-                className="w-full sm:w-56 pr-8 pl-3 py-2 rounded-xl bg-white/80 dark:bg-[#060c1d]/80 border border-slate-200 dark:border-white/15 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#00d2ff]"
+                placeholder="ابحث في المكتبة..."
+                className="w-full sm:w-48 pr-8 pl-3 py-1.5 rounded-xl bg-white dark:bg-[#0a1329] border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0088ff]"
               />
             </div>
 
             {/* Category Filter Tabs */}
-            <div className="flex items-center gap-1 bg-slate-100/90 dark:bg-[#060c1d]/90 p-1 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-bold overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1 bg-white dark:bg-[#0a1329] p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold overflow-x-auto no-scrollbar">
               {[
                 { id: 'all', label: 'الكل' },
                 { id: 'book', label: 'كتب' },
@@ -445,9 +650,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setLibraryFilter(tab.id as 'all' | LabResourceType)}
-                  className={`px-3 py-1.5 rounded-lg transition whitespace-nowrap ${
+                  className={`px-3 py-1 rounded-lg transition whitespace-nowrap shrink-0 ${
                     libraryFilter === tab.id
-                      ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white shadow'
+                      ? 'bg-[#0055ea] text-white shadow-sm'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -459,85 +664,104 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         </div>
 
         {filteredResources.length === 0 ? (
-          <div className="text-center py-10 text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-300 dark:border-white/15 rounded-2xl">
+          <div className="text-center py-10 text-xs text-slate-500 dark:text-slate-400 bg-white dark:bg-[#0b152d] border border-dashed border-slate-300 dark:border-slate-800 rounded-2xl">
             لا توجد موارد مطابقة في هذا التصنيف حالياً.
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
             {filteredResources.map((item) => {
               const isWatched = stats.watched_video_ids.includes(item.id);
-              const typeBadge =
+              const meta =
                 item.resource_type === 'book'
-                  ? { label: 'كتاب هندسي', color: 'bg-blue-500/15 text-blue-700 dark:text-[#00d2ff] border-blue-400/30', icon: <BookOpen className="w-3.5 h-3.5" /> }
+                  ? {
+                      label: 'كتاب هندسي',
+                      action: 'فتح الكتاب',
+                      icon: <BookOpen className="w-6 h-6 text-blue-600 dark:text-[#00d2ff]" />,
+                    }
                   : item.resource_type === 'video'
-                  ? { label: 'فيديو تطبيقي', color: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-400/30', icon: <Video className="w-3.5 h-3.5" /> }
-                  : { label: 'مرجع علمي', color: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-400/30', icon: <FileText className="w-3.5 h-3.5" /> };
+                  ? {
+                      label: 'فيديو تطبيقي',
+                      action: 'مشاهدة الفيديو',
+                      icon: <Video className="w-6 h-6 text-amber-600 dark:text-amber-400" />,
+                    }
+                  : {
+                      label: 'مرجع علمي',
+                      action: 'عرض المرجع',
+                      icon: <FileText className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />,
+                    };
 
               return (
-                <div
+                <button
                   key={item.id}
-                  className="bg-white/70 dark:bg-[#070f24]/80 border border-slate-200 dark:border-white/12 hover:border-[#00d2ff]/50 rounded-2xl overflow-hidden flex flex-col justify-between transition group"
+                  type="button"
+                  onClick={() => handleOpenResource(item)}
+                  className="group relative aspect-square w-full rounded-2xl bg-white dark:bg-[#0b152d] border border-slate-200 dark:border-[#00d2ff]/25 hover:border-blue-500 dark:hover:border-[#00d2ff] overflow-hidden text-right transition-transform duration-200 hover:-translate-y-1 shadow-sm hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0088ff] flex flex-col justify-between"
                 >
                   {item.cover_url ? (
-                    <div className="h-36 w-full overflow-hidden bg-slate-900">
+                    <>
                       <img
                         src={item.cover_url}
                         alt={item.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                        referrerPolicy="no-referrer"
+                        loading="lazy"
+                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
-                    </div>
-                  ) : (
-                    <div className="h-20 bg-gradient-to-r from-blue-50 via-sky-50 to-indigo-50 dark:from-[#0a1838] dark:via-[#0e2554] dark:to-[#08132d] flex items-center justify-between px-4 border-b border-slate-200 dark:border-white/10">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-black border ${typeBadge.color}`}>
-                        {typeBadge.icon}
-                        <span>{typeBadge.label}</span>
-                      </span>
-                      {isWatched && (
-                        <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>تم الاطلاع</span>
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                    <div className="space-y-1.5">
-                      {item.cover_url && (
-                        <div className="flex items-center justify-between gap-2">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border ${typeBadge.color}`}>
-                            {typeBadge.icon}
-                            <span>{typeBadge.label}</span>
+                      <div
+                        className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/55 to-slate-950/20"
+                        aria-hidden="true"
+                      />
+                      <div className="relative z-10 p-3.5 flex items-center justify-between text-[11px] font-bold text-sky-200 w-full">
+                        <span>{meta.label}</span>
+                        {isWatched && (
+                          <span className="text-emerald-300 inline-flex items-center gap-0.5">
+                            <CheckCircle2 className="w-3 h-3 shrink-0" />
+                            <span>تم الاطلاع</span>
                           </span>
+                        )}
+                      </div>
+                      <div className="relative z-10 p-3.5 space-y-1.5 w-full">
+                        <h4 className="text-xs sm:text-sm font-black text-white leading-snug line-clamp-2">
+                          {item.title}
+                        </h4>
+                        <div className="flex items-center justify-between text-[11px] font-bold text-sky-300 pt-1">
+                          <span>{meta.action}</span>
+                          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="p-3.5 sm:p-4 flex-1 w-full flex flex-col justify-between">
+                      <div className="flex items-start justify-between gap-2 w-full">
+                        <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-[#071024] border border-slate-200 dark:border-slate-800 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                          {meta.icon}
+                        </div>
+                        <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 text-left leading-tight">
+                          <span className="block">{meta.label}</span>
                           {isWatched && (
-                            <span className="text-[10px] font-bold text-emerald-500">تم الاطلاع ✓</span>
+                            <span className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400 font-bold mt-0.5">
+                              <CheckCircle2 className="w-3 h-3 shrink-0" />
+                              <span>تم الاطلاع</span>
+                            </span>
                           )}
                         </div>
-                      )}
-                      <h4 className="text-sm font-black text-slate-900 dark:text-white leading-snug">
-                        {item.title}
-                      </h4>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
-                        {item.description}
-                      </p>
-                    </div>
+                      </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleOpenResource(item)}
-                      className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-blue-600 dark:bg-white/5 dark:hover:bg-[#0088ff] text-slate-800 hover:text-white dark:text-slate-100 border border-slate-200 dark:border-white/15 text-xs font-bold flex items-center justify-center gap-1.5 transition"
-                    >
-                      <span>
-                        {item.resource_type === 'video'
-                          ? 'مشاهدة الفيديو'
-                          : item.resource_type === 'book'
-                          ? 'فتح / تحميل الكتاب'
-                          : 'عرض المرجع'}
-                      </span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
+                      <div className="space-y-1 my-auto py-1">
+                        <h4 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-[#00d2ff] transition-colors line-clamp-2 leading-snug">
+                          {item.title}
+                        </h4>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed hidden sm:block">
+                          {item.description}
+                        </p>
+                      </div>
+
+                      <div className="w-full pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-black text-blue-700 dark:text-[#00d2ff]">
+                        <span>{meta.action}</span>
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      </div>
+                    </div>
+                  )}
+                </button>
               );
             })}
           </div>

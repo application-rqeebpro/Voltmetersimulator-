@@ -70,6 +70,7 @@ interface OwnerAdminModalProps {
   onLessonAdded?: (lesson: Experiment) => void;
   standalone?: boolean;
   onLogout?: () => void;
+  onBrowseSite?: () => void;
 }
 
 export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
@@ -78,6 +79,7 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
   onLessonAdded,
   standalone = false,
   onLogout,
+  onBrowseSite,
 }) => {
   const { isDark, toggleTheme } = useAppTheme();
   const [activeTab, setActiveTab] = useState<'supabase_content' | 'requests' | 'users' | 'create_account' | 'activation_codes' | 'activate' | 'add_lesson' | 'services_marketing' | 'security'>('supabase_content');
@@ -475,7 +477,19 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {onBrowseSite && (
+              <button
+                type="button"
+                onClick={onBrowseSite}
+                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#0088ff] to-[#0055ea] hover:from-[#0077ee] hover:to-[#0044cc] text-white transition flex items-center gap-1.5 text-xs font-black shadow-sm whitespace-nowrap"
+                title="الدخول للموقع وتصفح واستخدام جميع المختبرات والخدمات"
+              >
+                <Globe className="w-3.5 h-3.5" />
+                <span>تصفح واستخدام الموقع</span>
+              </button>
+            )}
+
             {!standalone && (
               <button
                 type="button"

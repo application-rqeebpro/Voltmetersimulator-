@@ -20,7 +20,8 @@ import {
   MessageCircle,
   Clock,
   Sun,
-  Moon
+  Moon,
+  ShieldCheck
 } from 'lucide-react';
 import { authStorage } from '../services/authStorage';
 import { AcademicYear, StudentUser } from '../types/mechatronics';
@@ -310,6 +311,7 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
             trialStatus={trialStatus}
             onStartTrial={onStartTrial}
             onGuestAccess={onGuestAccess}
+            onSuccessLogin={onSuccessLogin}
             loginPhone={loginPhone}
             setLoginPhone={setLoginPhone}
             loginPassword={loginPassword}
@@ -404,6 +406,7 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
               trialStatus={trialStatus}
               onStartTrial={onStartTrial}
               onGuestAccess={onGuestAccess}
+              onSuccessLogin={onSuccessLogin}
               loginPhone={loginPhone}
               setLoginPhone={setLoginPhone}
               loginPassword={loginPassword}
@@ -498,6 +501,7 @@ interface AuthCardProps {
   trialStatus: { isStarted: boolean; isExpired: boolean; remainingSeconds: number; expiresAtFormatted?: string };
   onStartTrial?: () => void;
   onGuestAccess: () => void;
+  onSuccessLogin: (user: StudentUser) => void;
   loginPhone: string;
   setLoginPhone: (v: string) => void;
   loginPassword: string;
@@ -531,6 +535,7 @@ const AuthCard: React.FC<AuthCardProps> = ({
   trialStatus,
   onStartTrial,
   onGuestAccess,
+  onSuccessLogin,
   loginPhone,
   setLoginPhone,
   loginPassword,
@@ -559,6 +564,24 @@ const AuthCard: React.FC<AuthCardProps> = ({
 }) => {
   const [showLoginPass, setShowLoginPass] = useState(false);
   const [showActPass, setShowActPass] = useState(false);
+  const [showOwnerBox, setShowOwnerBox] = useState(false);
+  const [ownerPasswordInput, setOwnerPasswordInput] = useState('');
+  const [ownerLoginError, setOwnerLoginError] = useState<string | null>(null);
+
+  const handleOwnerQuickLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    setOwnerLoginError(null);
+    if (!ownerPasswordInput.trim()) {
+      setOwnerLoginError('يرجى إدخال كلمة مرور المالك');
+      return;
+    }
+    const res = authStorage.loginOwner(ownerPasswordInput);
+    if (res.success && res.user) {
+      onSuccessLogin(res.user);
+    } else {
+      setOwnerLoginError(res.message || 'كلمة مرور المالك غير صحيحة');
+    }
+  };
 
   return (
     <div className="bg-white dark:bg-[#0a1838] rounded-3xl p-4 sm:p-6 relative border-2 border-slate-200 dark:border-[#00d2ff]/30 shadow-xl" style={{ WebkitTransform: 'translateZ(0)', transform: 'translateZ(0)' }}>
@@ -872,15 +895,63 @@ const AuthCard: React.FC<AuthCardProps> = ({
 
 
 
-      {/* Guest Access Alternative */}
-      <div className="mt-3 pt-3 border-t border-slate-200 dark:border-[#00d2ff]/15 text-center">
-        <button
-          onClick={onGuestAccess}
-          className="text-xs text-slate-600 dark:text-slate-400 hover:text-blue-700 dark:hover:text-[#00d2ff] font-medium flex items-center justify-center gap-1.5 mx-auto transition"
-        >
-          <span>دخول المعاينة السريعة كزائر</span>
-          <ArrowLeft className="w-3.5 h-3.5" />
-        </button>
+      {/* Guest Access & Owner Direct Access */}
+      <div className="mt-3 pt-3 border-t border-slate-200 dark:border-[#00d2ff]/15 space-y-2.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={onGuestAccess}
+            className="text-xs text-slate-600 dark:text-slate-400 hover:text-blue-700 dark:hover:text-[#00d2ff] font-medium flex items-center gap-1.5 transition"
+          >
+            <span>دخول المعاينة السريعة كزائر</span>
+            <ArrowLeft className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowOwnerBox((prev) => !prev);
+              setOwnerLoginError(null);
+            }}
+            className="text-xs text-amber-700 dark:text-[#fbbf24] hover:underline font-bold flex items-center gap-1 transition"
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>دخول المالك</span>
+          </button>
+        </div>
+
+        {showOwnerBox && (
+          <form
+            onSubmit={handleOwnerQuickLogin}
+            className="p-3 rounded-2xl bg-amber-50/70 dark:bg-[#070e1e] border border-amber-300 dark:border-[#f59e0b]/40 space-y-2 text-right"
+          >
+            <label className="text-[11px] font-bold text-amber-900 dark:text-[#fbbf24] flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>دخول المالك لتصفح الموقع وإدارة المنصة:</span>
+            </label>
+            {ownerLoginError && (
+              <div className="text-[11px] text-rose-700 dark:text-rose-400 font-semibold">
+                {ownerLoginError}
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              <input
+                type="password"
+                value={ownerPasswordInput}
+                onChange={(e) => setOwnerPasswordInput(e.target.value)}
+                placeholder="كلمة مرور المالك"
+                dir="ltr"
+                className="flex-1 px-3 py-2 bg-white dark:bg-[#040915] border border-amber-300 dark:border-[#f59e0b]/40 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
+              />
+              <button
+                type="submit"
+                className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#040915] text-xs font-black transition shrink-0"
+              >
+                دخول
+              </button>
+            </div>
+          </form>
+        )}
       </div>
 
     </div>

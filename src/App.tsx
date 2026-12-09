@@ -31,6 +31,7 @@ import { RoverSimulatorLab } from './components/RoverSimulatorLab';
 
 import { StudentAuthModal } from './components/StudentAuthModal';
 import { OwnerPortalPage } from './components/OwnerPortalPage';
+import { OwnerAdminModal } from './components/OwnerAdminModal';
 import { LandingLoginPage, WhatsAppIcon } from './components/LandingLoginPage';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { StudentDashboard, LabTabId } from './components/StudentDashboard';
@@ -80,13 +81,26 @@ import {
 import { useAppTheme } from './services/themeStorage';
 
 export default function App() {
-  if (isAdminPortalContext()) {
-    return <OwnerPortalPage />;
+  const [forceBrowseSite, setForceBrowseSite] = useState<boolean>(false);
+
+  if (isAdminPortalContext() && !forceBrowseSite) {
+    return <OwnerPortalPage onBrowseSite={() => setForceBrowseSite(true)} />;
   }
-  return <StudentLabApp />;
+
+  return (
+    <StudentLabApp
+      onReturnToAdminPortal={
+        isAdminPortalContext() ? () => setForceBrowseSite(false) : undefined
+      }
+    />
+  );
 }
 
-function StudentLabApp() {
+interface StudentLabAppProps {
+  onReturnToAdminPortal?: () => void;
+}
+
+function StudentLabApp({ onReturnToAdminPortal }: StudentLabAppProps) {
   // Theme (Day Mode default)
   const { isDark, toggleTheme } = useAppTheme();
   // Main Menu Drawer / File Menu Toggle (works on both desktop & mobile)
@@ -160,6 +174,7 @@ function StudentLabApp() {
   const [currentUser, setCurrentUser] = useState(() => authStorage.getCurrentUser());
   const [isGuestPreview, setIsGuestPreview] = useState<boolean>(false);
   const [showStudentAuthModal, setShowStudentAuthModal] = useState<boolean>(false);
+  const [showOwnerAdminModal, setShowOwnerAdminModal] = useState<boolean>(false);
 
   const [trialStatus, setTrialStatus] = useState(() => authStorage.getTrialStatus());
 
@@ -179,7 +194,7 @@ function StudentLabApp() {
     }
   }, [currentUser, isGuestPreview, trialStatus.isStarted]);
 
-  const [customLessons] = useState<Experiment[]>(() => authStorage.getCustomLessons());
+  const [customLessons, setCustomLessons] = useState<Experiment[]>(() => authStorage.getCustomLessons());
 
   // Merge custom lessons added by owner with default catalog
   const allCatalog = [...customLessons, ...EXPERIMENTS_CATALOG];
@@ -326,12 +341,30 @@ function StudentLabApp() {
               </div>
             )}
 
+            {/* Owner Panel Quick Switch (When logged in as Owner) */}
+            {currentUser?.role === 'owner' && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (onReturnToAdminPortal) onReturnToAdminPortal();
+                  else setShowOwnerAdminModal(true);
+                }}
+                className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#040915] text-xs font-black flex items-center gap-1.5 shadow-sm transition whitespace-nowrap shrink-0"
+                title="الانتقال إلى لوحة تحكم المالك وإدارة الخدمات وبوسترات التواصل الاجتماعي"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>لوحة المالك</span>
+              </button>
+            )}
+
             {/* User Account / Login Status */}
             {currentUser ? (
               <div className="flex items-center gap-1.5 bg-blue-50 dark:bg-[#0e2554] border border-blue-200 dark:border-[#00d2ff]/30 px-2.5 sm:px-3 py-1 rounded-xl text-xs shadow-xs">
                 <User className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff] shrink-0" />
                 <span className="font-bold text-slate-800 dark:text-slate-100 max-w-[90px] sm:max-w-[110px] truncate">{currentUser.name}</span>
-                <span className="px-1.5 py-0.2 text-[9px] font-bold bg-amber-100 dark:bg-[#f59e0b]/20 text-amber-800 dark:text-[#f59e0b] rounded-md border border-amber-300 dark:border-[#f59e0b]/30 hidden xs:inline">مُفعّل</span>
+                <span className="px-1.5 py-0.2 text-[9px] font-bold bg-amber-100 dark:bg-[#f59e0b]/20 text-amber-800 dark:text-[#f59e0b] rounded-md border border-amber-300 dark:border-[#f59e0b]/30 hidden xs:inline">
+                  {currentUser.role === 'owner' ? 'المالك' : 'مُفعّل'}
+                </span>
                 <button
                   onClick={() => {
                     authStorage.setCurrentUser(null);
@@ -615,8 +648,23 @@ function StudentLabApp() {
                     </div>
                   </div>
 
-                  {/* Section 4: Theme & Account Exit */}
+                  {/* Section 4: Theme, Owner & Account Exit */}
                   <div className="pt-2 space-y-1">
+                    {currentUser?.role === 'owner' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMainMenuOpen(false);
+                          if (onReturnToAdminPortal) onReturnToAdminPortal();
+                          else setShowOwnerAdminModal(true);
+                        }}
+                        className="w-full text-right px-2.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 flex items-center gap-2 font-black transition"
+                      >
+                        <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span>فتح لوحة تحكم المالك والترويج</span>
+                      </button>
+                    )}
+
                     <button
                       onClick={toggleTheme}
                       className="w-full text-right px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-[#0e2554] flex items-center justify-between font-bold transition"
@@ -724,164 +772,163 @@ function StudentLabApp() {
         )}
       </header>
 
-      {/* Lab Mode Tabs Navigation - Responsive Touch Scrollable Bar */}
-      <div className="bg-white/90 dark:bg-[#070e1e]/90 border-b border-slate-200 dark:border-[#00d2ff]/20 px-2 sm:px-4 sticky top-[57px] sm:top-[61px] z-30 backdrop-blur-md transition-colors">
+      {/* Lab Mode Tabs Navigation - Clean Concise Labels */}
+      <div className="bg-white dark:bg-[#070e1e] border-b border-slate-200 dark:border-[#00d2ff]/20 px-2 sm:px-4 sticky top-[57px] sm:top-[61px] z-30 transition-colors">
         <div className="max-w-7xl mx-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 text-xs">
           <button
             onClick={() => setActiveTab('dashboard')}
-            className={`px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 font-bold ${
               activeTab === 'dashboard'
-                ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white shadow-md shadow-[#0088ff]/25 ring-1 ring-[#00d2ff]'
-                : 'text-blue-700 dark:text-[#00d2ff] hover:text-blue-900 dark:hover:text-white hover:bg-blue-50 dark:hover:bg-[#0e2554]'
+                ? 'bg-[#0055ea] text-white shadow-sm'
+                : 'text-blue-700 dark:text-[#00d2ff] hover:bg-blue-50 dark:hover:bg-[#0e2554]'
             }`}
           >
-            <Layers className="w-4 h-4 text-[#f59e0b]" />
-            <span>🏠 لوحة الطالب والمكتبة</span>
+            <Layers className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span>الرئيسية</span>
           </button>
 
           <button
             onClick={() => setActiveTab('academic_map')}
-            className={`px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 font-bold ${
               activeTab === 'academic_map'
-                ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-500/25 ring-1 ring-cyan-300'
-                : 'text-cyan-700 dark:text-[#00d2ff] hover:text-cyan-900 dark:hover:text-white hover:bg-cyan-50 dark:hover:bg-[#0e2554]'
+                ? 'bg-[#0055ea] text-white shadow-sm'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0a1329]'
             }`}
           >
-            <Compass className="w-4 h-4 text-[#f59e0b]" />
-            <span>🗺️ خريطة الميكاترونكس الأكاديمية</span>
+            <Compass className="w-3.5 h-3.5 text-cyan-600 dark:text-[#00d2ff] shrink-0" />
+            <span>خريطة الميكاترونكس</span>
           </button>
 
           <button
             onClick={() => setActiveTab('circuit_wizard')}
-            className={`px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 font-bold ${
               activeTab === 'circuit_wizard'
-                ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white shadow-md shadow-[#0088ff]/25 ring-1 ring-[#00d2ff]'
-                : 'text-blue-700 dark:text-[#00d2ff] hover:text-blue-900 dark:hover:text-white hover:bg-blue-50 dark:hover:bg-[#0e2554]'
+                ? 'bg-[#0055ea] text-white shadow-sm'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0a1329]'
             }`}
           >
-            <Sparkles className="w-4 h-4 text-[#f59e0b]" />
-            <span>🔬 المختبر الواقعي (Realistic Lab)</span>
-            <span className="bg-[#f59e0b] text-[#040915] text-[9px] px-1.5 py-0.5 rounded-full font-black">شامل</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('curriculum')}
-            className={`px-3 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
-              activeTab === 'curriculum'
-                ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white shadow-md ring-1 ring-[#00d2ff]'
-                : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#0a1329]'
-            }`}
-          >
-            <BookOpen className="w-4 h-4 text-[#d97706] dark:text-[#f59e0b]" />
-            <span>فهرس التجارب المنهجية (Curriculum Catalog)</span>
+            <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            <span>المختبر الواقعي</span>
           </button>
 
           <button
             onClick={() => setActiveTab('workbench')}
-            className={`px-3 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 font-bold ${
               activeTab === 'workbench'
-                ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white shadow-md ring-1 ring-[#00d2ff]'
-                : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#0a1329]'
+                ? 'bg-[#0055ea] text-white shadow-sm'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0a1329]'
             }`}
           >
-            <Zap className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />
-            <span>لوحة التجارب والمحاكاة الحرة (Breadboard & Circuit)</span>
+            <Zap className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff] shrink-0" />
+            <span>لوحة التجارب</span>
           </button>
 
           <button
             onClick={() => setActiveTab('voltmeter')}
-            className={`px-3 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 font-bold ${
               activeTab === 'voltmeter'
-                ? 'bg-gradient-to-r from-[#f59e0b] to-[#fbbf24] text-[#040915] shadow-md font-black'
-                : 'text-amber-700 dark:text-[#f59e0b] hover:text-amber-900 dark:hover:text-[#fbbf24] hover:bg-amber-50 dark:hover:bg-[#0a1329]'
+                ? 'bg-amber-500 text-[#040915] shadow-sm font-black'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0a1329]'
             }`}
           >
-            <Gauge className="w-4 h-4" />
-            <span>محاكي الفولتميتر والقياسات (Voltmeter Lab)</span>
+            <Gauge className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>الفولتميتر والأوميتر</span>
           </button>
 
           <button
             onClick={() => setActiveTab('pid')}
-            className={`px-3 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 font-bold ${
               activeTab === 'pid'
-                ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white shadow-md ring-1 ring-[#00d2ff]'
-                : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#0a1329]'
+                ? 'bg-[#0055ea] text-white shadow-sm'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0a1329]'
             }`}
           >
-            <Sliders className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />
-            <span>معمل التحكم وموالفة PID (Control Systems)</span>
+            <Sliders className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff] shrink-0" />
+            <span>تحكم PID</span>
           </button>
 
           <button
             onClick={() => setActiveTab('robotics')}
-            className={`px-3 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 font-bold ${
               activeTab === 'robotics'
-                ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white shadow-md ring-1 ring-[#00d2ff]'
-                : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#0a1329]'
+                ? 'bg-[#0055ea] text-white shadow-sm'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0a1329]'
             }`}
           >
-            <Compass className="w-4 h-4 text-[#d97706] dark:text-[#f59e0b]" />
-            <span>الذراع الروبوتي والكينماتيكا (Robotics Manipulator)</span>
+            <Compass className="w-3.5 h-3.5 text-amber-600 dark:text-[#f59e0b] shrink-0" />
+            <span>الذراع الروبوتي</span>
           </button>
 
           <button
             onClick={() => setActiveTab('rover_3d')}
-            className={`px-3 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 font-bold ${
               activeTab === 'rover_3d'
-                ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white shadow-md ring-1 ring-[#00d2ff]'
-                : 'text-blue-700 dark:text-[#00d2ff] hover:text-blue-900 dark:hover:text-white hover:bg-blue-50 dark:hover:bg-[#0e2554]'
+                ? 'bg-[#0055ea] text-white shadow-sm'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0a1329]'
             }`}
           >
-            <Bot className="w-4 h-4 text-[#f59e0b]" />
-            <span>🚗 محاكي الروبوت ثلاثي الأبعاد (3D RoverKit)</span>
+            <Bot className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff] shrink-0" />
+            <span>محاكي الروبوت 3D</span>
           </button>
 
           <button
             onClick={() => setActiveTab('plc')}
-            className={`px-3 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 font-bold ${
               activeTab === 'plc'
-                ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white shadow-md ring-1 ring-[#00d2ff]'
-                : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#0a1329]'
+                ? 'bg-[#0055ea] text-white shadow-sm'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0a1329]'
             }`}
           >
-            <Cpu className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />
-            <span>التحكم الصناعي والـ PLC (Ladder Logic)</span>
+            <Cpu className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff] shrink-0" />
+            <span>معمل PLC</span>
           </button>
 
           <button
             onClick={() => setActiveTab('pneumatics')}
-            className={`px-3 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 font-bold ${
               activeTab === 'pneumatics'
-                ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white shadow-md ring-1 ring-[#00d2ff]'
-                : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#0a1329]'
+                ? 'bg-[#0055ea] text-white shadow-sm'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0a1329]'
             }`}
           >
-            <Wind className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />
-            <span>الأنظمة الكهرونيوماتيكية (Electro-Pneumatics)</span>
+            <Wind className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff] shrink-0" />
+            <span>النيوماتيك</span>
           </button>
 
           <button
             onClick={() => setActiveTab('arduino')}
-            className={`px-3 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 font-bold ${
               activeTab === 'arduino'
-                ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white shadow-md ring-1 ring-[#00d2ff]'
-                : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#0a1329]'
+                ? 'bg-[#0055ea] text-white shadow-sm'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0a1329]'
             }`}
           >
-            <Code2Icon className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />
-            <span>متحكم الأردوينو (Arduino Uno Lab)</span>
+            <Code2Icon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>أردوينو Uno</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('curriculum')}
+            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 font-bold ${
+              activeTab === 'curriculum'
+                ? 'bg-[#0055ea] text-white shadow-sm'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0a1329]'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5 text-amber-600 dark:text-[#f59e0b] shrink-0" />
+            <span>فهرس التجارب</span>
           </button>
 
           <button
             onClick={() => setActiveTab('calculators')}
-            className={`px-3 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+            className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 font-bold ${
               activeTab === 'calculators'
-                ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white shadow-md ring-1 ring-[#00d2ff]'
-                : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#0a1329]'
+                ? 'bg-[#0055ea] text-white shadow-sm'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0a1329]'
             }`}
           >
-            <Calculator className="w-4 h-4 text-[#d97706] dark:text-[#f59e0b]" />
-            <span>حاسبات ومعادلات الميكاترونكس (Science Calculations)</span>
+            <Calculator className="w-3.5 h-3.5 text-amber-600 dark:text-[#f59e0b] shrink-0" />
+            <span>الحاسبات</span>
           </button>
         </div>
       </div>
@@ -977,13 +1024,86 @@ function StudentLabApp() {
           </div>
         )}
 
-        {/* Tab 0: Student Dashboard (Stats + Labs + Library) */}
+        {/* Quick Back-to-Home Wayfinding Strip inside any Lab */}
+        {activeTab !== 'dashboard' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-[#0a1329] border border-slate-200 dark:border-slate-800 rounded-2xl px-3.5 py-2 text-xs shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setActiveTab('dashboard')}
+              className="inline-flex items-center gap-1.5 text-blue-700 dark:text-[#00d2ff] hover:underline font-black"
+            >
+              <ArrowRight className="w-4 h-4 shrink-0" />
+              <span>العودة للوحة الرئيسية (الخدمات والأدوات والمكتبة)</span>
+            </button>
+
+            <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+              <button
+                type="button"
+                onClick={() => setShowOscilloscope((v) => !v)}
+                className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                  showOscilloscope
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-100 dark:bg-[#060c1d] text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                الراسم Scope
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowMultimeter((v) => !v)}
+                className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                  showMultimeter
+                    ? 'bg-amber-500 text-[#040915]'
+                    : 'bg-slate-100 dark:bg-[#060c1d] text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                أفوميتر Ω
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPowerSupply((v) => !v)}
+                className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                  showPowerSupply
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-slate-100 dark:bg-[#060c1d] text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                قدرة DC
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Tab 0: Student Dashboard (Stats + Square Services + Square Tools + Square Library) */}
         {activeTab === 'dashboard' && (
           <StudentDashboard
             currentUser={currentUser}
             trialStatus={trialStatus}
             onEnterLab={(tabId) => setActiveTab(tabId)}
             onOpenActivationModal={() => setShowStudentAuthModal(true)}
+            showOscilloscope={showOscilloscope}
+            showMultimeter={showMultimeter}
+            showPowerSupply={showPowerSupply}
+            onToggleOscilloscope={() => {
+              setShowOscilloscope((prev) => {
+                if (!prev) window.scrollTo({ top: 0, behavior: 'smooth' });
+                return !prev;
+              });
+            }}
+            onToggleMultimeter={() => {
+              setShowMultimeter((prev) => {
+                if (!prev) window.scrollTo({ top: 0, behavior: 'smooth' });
+                return !prev;
+              });
+            }}
+            onTogglePowerSupply={() => {
+              setShowPowerSupply((prev) => {
+                if (!prev) window.scrollTo({ top: 0, behavior: 'smooth' });
+                return !prev;
+              });
+            }}
+            onOpenAIAdvisor={() => setShowAIAdvisor(true)}
+            onOpenReportModal={() => setShowReportModal(true)}
           />
         )}
 
@@ -1209,6 +1329,16 @@ function StudentLabApp() {
           setCurrentUser(user);
         }}
       />
+
+      {/* Owner Control Panel Modal (Accessible when Owner is browsing the main site) */}
+      {currentUser?.role === 'owner' && (
+        <OwnerAdminModal
+          isOpen={showOwnerAdminModal}
+          onClose={() => setShowOwnerAdminModal(false)}
+          onBrowseSite={() => setShowOwnerAdminModal(false)}
+          onLessonAdded={(lesson) => setCustomLessons((prev) => [lesson, ...prev])}
+        />
+      )}
 
       {/* Trial Expired Overlay Modal */}
       {!currentUser && trialStatus.isStarted && trialStatus.isExpired && (

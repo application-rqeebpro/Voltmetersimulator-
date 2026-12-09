@@ -51,6 +51,38 @@ const TechnicalVisualFallback: React.FC<{ service: PlatformServiceItem }> = ({ s
             <rect x="234" y="186" width="22" height="22" rx="5" fill="#1d4ed8" stroke="#60a5fa" strokeWidth="1.5" />
           </svg>
         );
+      case 'rover_3d':
+        return (
+          <svg viewBox="0 0 320 320" className="w-full h-full" aria-hidden="true">
+            <defs>
+              <linearGradient id="rvBg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#07132a" />
+                <stop offset="100%" stopColor="#0f254f" />
+              </linearGradient>
+            </defs>
+            <rect width="320" height="320" fill="url(#rvBg)" />
+            <g stroke="#1e3a8a" strokeOpacity="0.4" strokeWidth="1">
+              <path d="M0 70 H320 M0 140 H320 M0 210 H320 M70 0 V320 M140 0 V320 M210 0 V320" />
+            </g>
+            {/* Ultrasonic Waves */}
+            <path d="M160 72 Q192 52 224 72" fill="none" stroke="#00d2ff" strokeWidth="2.5" strokeLinecap="round" opacity="0.55" />
+            <path d="M172 88 Q192 75 212 88" fill="none" stroke="#00d2ff" strokeWidth="2.5" strokeLinecap="round" opacity="0.85" />
+            {/* Obstacle Cube */}
+            <rect x="220" y="54" width="42" height="42" rx="6" fill="#f59e0b" stroke="#fde68a" strokeWidth="2" />
+            {/* Rover Wheels */}
+            <rect x="92" y="114" width="22" height="40" rx="5" fill="#0f172a" stroke="#94a3b8" strokeWidth="2" />
+            <rect x="206" y="114" width="22" height="40" rx="5" fill="#0f172a" stroke="#94a3b8" strokeWidth="2" />
+            <rect x="92" y="180" width="22" height="40" rx="5" fill="#0f172a" stroke="#94a3b8" strokeWidth="2" />
+            <rect x="206" y="180" width="22" height="40" rx="5" fill="#0f172a" stroke="#94a3b8" strokeWidth="2" />
+            {/* Rover Chassis */}
+            <rect x="112" y="106" width="96" height="122" rx="12" fill="#1e293b" stroke="#38bdf8" strokeWidth="2.5" />
+            <rect x="128" y="128" width="64" height="72" rx="8" fill="#0369a1" stroke="#00d2ff" strokeWidth="1.5" />
+            {/* HC-SR04 Sensor Head */}
+            <rect x="134" y="96" width="52" height="14" rx="4" fill="#0284c7" stroke="#bae6fd" strokeWidth="1.5" />
+            <circle cx="148" cy="103" r="4" fill="#e2e8f0" />
+            <circle cx="172" cy="103" r="4" fill="#e2e8f0" />
+          </svg>
+        );
       case 'pneumatics_lab':
         return (
           <svg viewBox="0 0 320 320" className="w-full h-full" aria-hidden="true">
@@ -117,6 +149,44 @@ const TechnicalVisualFallback: React.FC<{ service: PlatformServiceItem }> = ({ s
             <path d="M116 196 L134 184 L152 192 L172 178 L186 186" fill="none" stroke="#38bdf8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
             <circle cx="222" cy="186" r="34" fill="#312e81" stroke="#fbbf24" strokeWidth="2.5" />
             <path d="M222 168 V204 M204 186 H240 M210 174 L234 198 M234 174 L210 198" stroke="#fbbf24" strokeWidth="2.5" strokeLinecap="round" />
+          </svg>
+        );
+      case 'academic_map':
+        return (
+          <svg viewBox="0 0 320 320" className="w-full h-full" aria-hidden="true">
+            <defs>
+              <linearGradient id="mapBg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#071936" />
+                <stop offset="100%" stopColor="#0d3261" />
+              </linearGradient>
+            </defs>
+            <rect width="320" height="320" fill="url(#mapBg)" />
+            <g stroke="#1e40af" strokeOpacity="0.35" strokeWidth="1">
+              <path d="M0 80 H320 M0 160 H320 M0 240 H320 M80 0 V320 M160 0 V320 M240 0 V320" />
+            </g>
+            <path d="M56 175 L108 118 L160 164 L212 108 L264 152" fill="none" stroke="#38bdf8" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="56" cy="175" r="18" fill="#0f2957" stroke="#38bdf8" strokeWidth="2.5" />
+            <circle cx="108" cy="118" r="18" fill="#0f2957" stroke="#38bdf8" strokeWidth="2.5" />
+            <circle cx="160" cy="164" r="18" fill="#0f2957" stroke="#38bdf8" strokeWidth="2.5" />
+            <circle cx="212" cy="108" r="18" fill="#0f2957" stroke="#38bdf8" strokeWidth="2.5" />
+            <circle cx="264" cy="152" r="22" fill="#f59e0b" stroke="#fde68a" strokeWidth="2.5" />
+          </svg>
+        );
+      case 'digital_library':
+        return (
+          <svg viewBox="0 0 320 320" className="w-full h-full" aria-hidden="true">
+            <defs>
+              <linearGradient id="libBg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#062324" />
+                <stop offset="100%" stopColor="#0c4240" />
+              </linearGradient>
+            </defs>
+            <rect width="320" height="320" fill="url(#libBg)" />
+            <rect x="46" y="76" width="68" height="106" rx="10" fill="#0f172a" stroke="#38bdf8" strokeWidth="2" />
+            <rect x="126" y="64" width="76" height="122" rx="12" fill="#064e3b" stroke="#34d399" strokeWidth="2.5" />
+            <polygon points="156,110 178,124 156,138" fill="#ffffff" />
+            <rect x="214" y="76" width="64" height="106" rx="10" fill="#1e1b4b" stroke="#fbbf24" strokeWidth="2" />
+            <path d="M58 100 H102 M58 118 H94 M226 100 H266 M226 118 H258" stroke="#cbd5e1" strokeWidth="4" strokeLinecap="round" />
           </svg>
         );
       default:
