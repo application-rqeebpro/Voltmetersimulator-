@@ -23,7 +23,7 @@ import {
 
 export const OwnerServicesMarketingTab: React.FC = () => {
   const [posterFormat, setPosterFormat] = useState<PosterFormat>('square');
-  const [posterTheme, setPosterTheme] = useState<PosterTheme>('royal');
+  const [posterTheme, setPosterTheme] = useState<PosterTheme>('daylight');
   const [postersMap, setPostersMap] = useState<Record<string, string>>({});
   const [isRenderingAll, setIsRenderingAll] = useState<boolean>(false);
   const [isDownloadingAll, setIsDownloadingAll] = useState<boolean>(false);
@@ -317,7 +317,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
       {previewService && (
         <div
           onClick={() => setPreviewService(null)}
-          className="fixed inset-0 z-[70] bg-slate-900/75 dark:bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-[70] bg-slate-900/75 dark:bg-black/85 flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}

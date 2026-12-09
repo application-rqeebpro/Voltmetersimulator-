@@ -108,7 +108,7 @@ export const OwnerPortalPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#f4f7fb] dark:bg-[#040915] bg-blueprint-grid text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors">
       {/* Dedicated Admin Portal Top Bar */}
-      <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0a1329]/95 border-b border-blue-200 dark:border-[#00d2ff]/25 backdrop-blur-md shadow-sm">
+      <header className="sticky top-0 z-40 bg-white dark:bg-[#0a1329] border-b border-blue-200 dark:border-[#00d2ff]/25 shadow-sm">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
@@ -136,10 +136,10 @@ export const OwnerPortalPage: React.FC = () => {
               type="button"
               onClick={toggleTheme}
               className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-blue-50 dark:bg-[#070e1e] dark:hover:bg-[#0f1d3d] text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-[#00d2ff]/30 text-xs font-bold flex items-center gap-1.5 transition"
-              title={isDark ? 'الوضع النهاري' : 'الوضع الليلي'}
+              title={isDark ? 'التبديل إلى الوضع النهاري (الأساسي)' : 'الوضع الليلي (اختياري)'}
             >
               {isDark ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-blue-700" />}
-              <span className="hidden sm:inline">{isDark ? 'نهاري' : 'ليلي'}</span>
+              <span className="hidden sm:inline">{isDark ? 'نهاري (أساسي)' : 'ليلي (اختياري)'}</span>
             </button>
 
             <a
@@ -300,7 +300,7 @@ export const OwnerPortalPage: React.FC = () => {
                   />
                   {authMode === 'local_password' && (
                     <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                      دخول محلي فوري بدون أخطاء API (يدعم Admin@2024 أو كلمة سر المالك المعتمدة).
+                      دخول محلي فوري بكلمة سر المالك المعتمدة.
                     </p>
                   )}
                 </div>

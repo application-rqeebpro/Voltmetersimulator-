@@ -27,12 +27,14 @@ import { AILabAdvisorModal } from './components/AILabAdvisorModal';
 import { LabReportModal } from './components/LabReportModal';
 import { VoltmeterSimulator } from './components/VoltmeterSimulator';
 import { CircuitWizardLab } from './components/CircuitWizardLab';
+import { RoverSimulatorLab } from './components/RoverSimulatorLab';
 
 import { StudentAuthModal } from './components/StudentAuthModal';
 import { OwnerPortalPage } from './components/OwnerPortalPage';
 import { LandingLoginPage, WhatsAppIcon } from './components/LandingLoginPage';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { StudentDashboard, LabTabId } from './components/StudentDashboard';
+import { MechatronicsAcademicMap } from './components/MechatronicsAcademicMap';
 import { PlatformFooter } from './components/PlatformFooter';
 import { authStorage } from './services/authStorage';
 import { supabasePlatformService } from './services/supabasePlatformService';
@@ -106,6 +108,7 @@ function StudentLabApp() {
 
   // Modals
   const [showAIAdvisor, setShowAIAdvisor] = useState<boolean>(false);
+  const [aiAdvisorInitialPrompt, setAiAdvisorInitialPrompt] = useState<string>('');
   const [showReportModal, setShowReportModal] = useState<boolean>(false);
 
   // Instruments Live States
@@ -512,6 +515,7 @@ function StudentLabApp() {
                         { id: 'curriculum', label: '📚 فهرس المنهج' },
                         { id: 'pid', label: '🎛️ تحكم PID' },
                         { id: 'robotics', label: '🦾 الذراع الروبوتي' },
+                        { id: 'rover_3d', label: '🚗 محاكي الروبوت 3D' },
                         { id: 'plc', label: '🏭 معمل PLC' },
                         { id: 'pneumatics', label: '💨 نيوماتيك' },
                         { id: 'arduino', label: '🔌 أردوينو Uno' },
@@ -736,6 +740,18 @@ function StudentLabApp() {
           </button>
 
           <button
+            onClick={() => setActiveTab('academic_map')}
+            className={`px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+              activeTab === 'academic_map'
+                ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-500/25 ring-1 ring-cyan-300'
+                : 'text-cyan-700 dark:text-[#00d2ff] hover:text-cyan-900 dark:hover:text-white hover:bg-cyan-50 dark:hover:bg-[#0e2554]'
+            }`}
+          >
+            <Compass className="w-4 h-4 text-[#f59e0b]" />
+            <span>🗺️ خريطة الميكاترونكس الأكاديمية</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('circuit_wizard')}
             className={`px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
               activeTab === 'circuit_wizard'
@@ -806,6 +822,18 @@ function StudentLabApp() {
           >
             <Compass className="w-4 h-4 text-[#d97706] dark:text-[#f59e0b]" />
             <span>الذراع الروبوتي والكينماتيكا (Robotics Manipulator)</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('rover_3d')}
+            className={`px-3 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap font-bold ${
+              activeTab === 'rover_3d'
+                ? 'bg-gradient-to-r from-[#0088ff] to-[#0055ea] text-white shadow-md ring-1 ring-[#00d2ff]'
+                : 'text-blue-700 dark:text-[#00d2ff] hover:text-blue-900 dark:hover:text-white hover:bg-blue-50 dark:hover:bg-[#0e2554]'
+            }`}
+          >
+            <Bot className="w-4 h-4 text-[#f59e0b]" />
+            <span>🚗 محاكي الروبوت ثلاثي الأبعاد (3D RoverKit)</span>
           </button>
 
           <button
@@ -956,6 +984,17 @@ function StudentLabApp() {
             trialStatus={trialStatus}
             onEnterLab={(tabId) => setActiveTab(tabId)}
             onOpenActivationModal={() => setShowStudentAuthModal(true)}
+          />
+        )}
+
+        {/* Tab 0.5: Mechatronics Academic Map (Interactive Inside Site for Subscribers / Active Trial) */}
+        {activeTab === 'academic_map' && (
+          <MechatronicsAcademicMap
+            universityName={selectedUniv.nameAr}
+            onOpenAIAdvisor={(promptText) => {
+              setAiAdvisorInitialPrompt(promptText);
+              setShowAIAdvisor(true);
+            }}
           />
         )}
 
@@ -1121,6 +1160,9 @@ function StudentLabApp() {
         {/* Tab 4: Robotics Manipulator Lab */}
         {activeTab === 'robotics' && <RoboticArmLab />}
 
+        {/* Tab 4.5: 3D RoverKit Autonomous Simulator */}
+        {activeTab === 'rover_3d' && <RoverSimulatorLab currentUser={currentUser} />}
+
         {/* Tab 5: Industrial PLC Ladder Lab */}
         {activeTab === 'plc' && <PLCLadderLab />}
 
@@ -1139,10 +1181,14 @@ function StudentLabApp() {
       {/* AI Lab Advisor Modal */}
       <AILabAdvisorModal
         isOpen={showAIAdvisor}
-        onClose={() => setShowAIAdvisor(false)}
+        onClose={() => {
+          setShowAIAdvisor(false);
+          setAiAdvisorInitialPrompt('');
+        }}
         currentExperiment={currentExp}
         universityName={selectedUniv.nameAr}
         academicYear={currentExp ? currentExp.year : 1}
+        initialPrompt={aiAdvisorInitialPrompt}
       />
 
       {/* Official Lab Report Modal */}
@@ -1166,7 +1212,7 @@ function StudentLabApp() {
 
       {/* Trial Expired Overlay Modal */}
       {!currentUser && trialStatus.isStarted && trialStatus.isExpired && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 dark:bg-[#040915]/95 backdrop-blur-xl flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/75 dark:bg-[#040915]/95 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-[#0a1329] border-2 border-[#f59e0b]/60 rounded-3xl max-w-md w-full p-6 text-center space-y-4 shadow-2xl animate-in zoom-in-95 text-slate-900 dark:text-slate-100 ring-1 ring-[#00d2ff]/30">
             <div className="w-16 h-16 bg-amber-100 dark:bg-[#f59e0b]/20 border border-[#f59e0b]/40 rounded-2xl flex items-center justify-center mx-auto text-amber-600 dark:text-[#fbbf24] shadow-lg shadow-[#f59e0b]/20">
               <Sparkles className="w-8 h-8" />

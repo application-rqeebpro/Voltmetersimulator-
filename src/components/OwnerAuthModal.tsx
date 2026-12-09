@@ -49,7 +49,7 @@ export const OwnerAuthModal: React.FC<OwnerAuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/55 dark:bg-[#040915]/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-[#040915]/90 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="bg-white dark:bg-[#0a1329] border-2 border-amber-400 dark:border-[#f59e0b]/40 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden relative text-slate-900 dark:text-slate-100 ring-1 ring-sky-200 dark:ring-[#00d2ff]/30 animate-in fade-in zoom-in duration-200">
         
         {/* Header */}

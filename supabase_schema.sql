@@ -93,6 +93,7 @@ INSERT INTO public.labs (id, name, description, url, category, icon, is_active, 
   ('voltmeter', 'معمل الفولتميتر والأوميتر الرقمي (DMM & Ω)', 'قياس الجهد والتيار وفحص المقاومة (Ohmmeter) في الدوائر المفتوحة أو عند فصل الطاقة.', 'internal://voltmeter', 'electronics', 'gauge', TRUE, 3),
   ('pid', 'معمل التحكم وموالفة PID (Control Systems)', 'محاكاة الاستجابة الزمنية لأنظمة التحكم المغلقة وموالفة ثوابت Kp, Ki, Kd.', 'internal://pid', 'control', 'sliders', TRUE, 4),
   ('robotics', 'الذراع الروبوتي والكينماتيكا (Robotics 3D)', 'دراسة الحركة الأمامية والعكسية للذراع الروبوتي في الفضاء ثلاثي الأبعاد.', 'internal://robotics', 'robotics', 'compass', TRUE, 5),
+  ('rover_3d', 'محاكي الروبوت ثلاثي الأبعاد (3D RoverKit)', 'برمجة وتحريك سيارة روبوتية ثلاثية الأبعاد بأربع عجلات وحساس مسافة HC-SR04 لتفادي العوائق.', 'internal://rover_3d', 'robotics', 'bot', TRUE, 6),
   ('plc', 'معمل التحكم الصناعي والـ PLC (Ladder Logic)', 'برمجة المخطط السلمي Ladder Logic ومؤقتات الصناعة والمشغلات.', 'internal://plc', 'plc', 'cpu', TRUE, 6),
   ('pneumatics', 'الأنظمة الكهرونيوماتيكية (Electro-Pneumatics)', 'تصميم دوائر الأسطوانات والصمامات الهوائية والضواغط الصناعية.', 'internal://pneumatics', 'pneumatics', 'wind', TRUE, 7),
   ('arduino', 'محاكي متحكم الأردوينو (Arduino Uno Lab)', 'كتابة واختبار أكواد C++ للمنافذ الرقمية والتناظرية والحساسات.', 'internal://arduino', 'embedded', 'code', TRUE, 8),
@@ -110,6 +111,24 @@ INSERT INTO public.library_resources (id, title, resource_type, description, url
   ('lib_ref_2', 'ملخص معادلات الميكاترونكس والحساسات والمشغلات', 'reference', 'ورقة قوانين مكثفة لمشاريع التخرج وطلاب السنوات 1 إلى 5.', 'https://www.arduino.cc/reference/en/', NULL)
 ON CONFLICT (id) DO NOTHING;
 
+-- 7. ENGINEER FACTORY PROGRESS TABLE (تقدم الطالب في محاكي الروبوت والمشاريع)
+CREATE TABLE IF NOT EXISTS public.engineer_factory_progress (
+  id TEXT PRIMARY KEY,
+  student_id TEXT NOT NULL,
+  student_name TEXT NOT NULL DEFAULT '',
+  phone TEXT DEFAULT '',
+  lesson_id TEXT NOT NULL,
+  lesson_title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'completed',
+  progress_percent INT NOT NULL DEFAULT 100,
+  language_used TEXT DEFAULT 'javascript',
+  last_distance_cm INT,
+  completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_efp_student ON public.engineer_factory_progress(student_id);
+
 -- ============================================================================
 -- Row Level Security (RLS) Policies & Storage Bucket Setup
 -- Enable clean read/write access via VITE_SUPABASE_ANON_KEY for client sync
@@ -120,12 +139,13 @@ ALTER TABLE public.labs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.library_resources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.student_statistics ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.platform_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.engineer_factory_progress ENABLE ROW LEVEL SECURITY;
 
 DO $$
 DECLARE
   t TEXT;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['profiles', 'activation_codes', 'labs', 'library_resources', 'student_statistics', 'platform_settings']
+  FOREACH t IN ARRAY ARRAY['profiles', 'activation_codes', 'labs', 'library_resources', 'student_statistics', 'platform_settings', 'engineer_factory_progress']
   LOOP
     EXECUTE format('DROP POLICY IF EXISTS "Allow anon all %I" ON public.%I;', t, t);
     EXECUTE format('CREATE POLICY "Allow anon all %I" ON public.%I FOR ALL USING (true) WITH CHECK (true);', t, t);

@@ -14,6 +14,7 @@ import {
   Activity, 
   Sparkles,
   Eye,
+  EyeOff,
   ArrowLeft,
   Layers,
   MessageCircle,
@@ -28,7 +29,6 @@ import { useAppTheme } from '../services/themeStorage';
 import { PlatformFooter } from './PlatformFooter';
 import { PreLoginServicesShowcase } from './PreLoginServicesShowcase';
 import { MechatronicsAcademicMap } from './MechatronicsAcademicMap';
-import { AILabAdvisorModal } from './AILabAdvisorModal';
 import { validateActivationCode } from '../data/activationCodes';
 
 interface LandingLoginPageProps {
@@ -56,12 +56,14 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
 
   // Sign In Form State
   const [loginPhone, setLoginPhone] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [isSubmittingLogin, setIsSubmittingLogin] = useState(false);
   const [loginFeedback, setLoginFeedback] = useState<{ success: boolean; msg: string } | null>(null);
 
   // Activate / Register Form State
   const [actName, setActName] = useState('');
   const [actPhone, setActPhone] = useState('');
+  const [actPassword, setActPassword] = useState('');
   const [actUniv, setActUniv] = useState('جامعة صنعاء');
   const [actLevel, setActLevel] = useState<AcademicYear>(1);
   const [actPackage, setActPackage] = useState<'term1' | 'term2' | 'annual'>('annual');
@@ -70,28 +72,25 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
   const [isSubmittingAct, setIsSubmittingAct] = useState(false);
   const [actFeedback, setActFeedback] = useState<{ success: boolean; msg: string } | null>(null);
 
-  const [isLandingAIModalOpen, setIsLandingAIModalOpen] = useState(false);
-  const [landingAIInitialPrompt, setLandingAIInitialPrompt] = useState('');
-
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginFeedback(null);
 
-    if (!loginPhone.trim()) {
-      setLoginFeedback({ success: false, msg: 'يرجى كتابة رقم الهاتف' });
+    if (!loginPhone.trim() || !loginPassword.trim()) {
+      setLoginFeedback({ success: false, msg: 'يرجى كتابة رقم الهاتف وكلمة السر الخاصة بك' });
       return;
     }
 
     setIsSubmittingLogin(true);
     try {
-      const res = await authStorage.loginUserAsync(loginPhone, '123456');
+      const res = await authStorage.loginUserAsync(loginPhone, loginPassword);
       if (res.success && res.user) {
         setLoginFeedback({ success: true, msg: 'تم تسجيل الدخول بنجاح!' });
         setTimeout(() => {
           onSuccessLogin(res.user!);
         }, 400);
       } else {
-        setLoginFeedback({ success: false, msg: res.message || 'رقم الهاتف غير مسجل' });
+        setLoginFeedback({ success: false, msg: res.message || 'رقم الهاتف أو كلمة السر غير صحيحة' });
       }
     } catch {
       setLoginFeedback({ success: false, msg: 'حدث خطأ في الاتصال بالنظام' });
@@ -109,6 +108,11 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
       return;
     }
 
+    if (actPassword.trim().length < 4) {
+      setActFeedback({ success: false, msg: 'يرجى تعيين كلمة سر لا تقل عن 4 أحرف أو أرقام للدخول لحسابك لاحقاً' });
+      return;
+    }
+
     const pkgNames = {
       term1: 'باقة ترم أول (5000 ريال يمني)',
       term2: 'باقة ترم ثاني (5000 ريال يمني)',
@@ -121,7 +125,7 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
         await authStorage.registerUserAsync({
           name: actName,
           phone: actPhone,
-          password: '123456',
+          password: actPassword.trim(),
           university: actUniv,
           academicYear: actLevel,
           isAcademySubscriber: true,
@@ -158,7 +162,7 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
         const res = await authStorage.activateAndRegisterStudentAsync({
           name: actName,
           phone: actPhone,
-          password: '123456',
+          password: actPassword.trim(),
           activationCode: actCode,
           university: actUniv,
           academicYear: actLevel,
@@ -230,7 +234,7 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
               type="button"
               onClick={toggleTheme}
               className="flex items-center gap-1 px-2 py-1.5 bg-slate-100 hover:bg-blue-50 dark:bg-[#070e1e] dark:hover:bg-[#0f1d3d] text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-[#00d2ff]/30 rounded-xl text-[11px] sm:text-xs font-bold transition whitespace-nowrap"
-              title={isDark ? 'الوضع النهاري' : 'الوضع الليلي'}
+              title={isDark ? 'الوضع النهاري (الأساسي)' : 'الوضع الليلي (اختياري)'}
             >
               {isDark ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-blue-700" />}
               <span className="hidden sm:inline">{isDark ? 'نهاري' : 'ليلي'}</span>
@@ -308,6 +312,8 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
             onGuestAccess={onGuestAccess}
             loginPhone={loginPhone}
             setLoginPhone={setLoginPhone}
+            loginPassword={loginPassword}
+            setLoginPassword={setLoginPassword}
             handleLoginSubmit={handleLoginSubmit}
             isSubmittingLogin={isSubmittingLogin}
             loginFeedback={loginFeedback}
@@ -315,6 +321,8 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
             setActName={setActName}
             actPhone={actPhone}
             setActPhone={setActPhone}
+            actPassword={actPassword}
+            setActPassword={setActPassword}
             actUniv={actUniv}
             setActUniv={setActUniv}
             actLevel={actLevel}
@@ -398,6 +406,8 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
               onGuestAccess={onGuestAccess}
               loginPhone={loginPhone}
               setLoginPhone={setLoginPhone}
+              loginPassword={loginPassword}
+              setLoginPassword={setLoginPassword}
               handleLoginSubmit={handleLoginSubmit}
               isSubmittingLogin={isSubmittingLogin}
               loginFeedback={loginFeedback}
@@ -405,6 +415,8 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
               setActName={setActName}
               actPhone={actPhone}
               setActPhone={setActPhone}
+              actPassword={actPassword}
+              setActPassword={setActPassword}
               actUniv={actUniv}
               setActUniv={setActUniv}
               actLevel={actLevel}
@@ -435,25 +447,22 @@ export const LandingLoginPage: React.FC<LandingLoginPageProps> = ({
           }}
         />
 
-        {/* Mechatronics Academic Map (Interactive Curriculum, Software & Labs from Year 1 to 5) */}
+        {/* Mechatronics Academic Map (Pre-Login Overview Showcase - Requires Subscription for Full Interactive Use) */}
         <MechatronicsAcademicMap
           universityName={actUniv}
-          onOpenAIAdvisor={(promptText) => {
-            setLandingAIInitialPrompt(promptText);
-            setIsLandingAIModalOpen(true);
+          previewMode={true}
+          onOpenAIAdvisor={() => {}}
+          onRequireSubscription={() => {
+            setActiveTab('activate');
+            setActFeedback({
+              success: false,
+              msg: 'خريطة الميكاترونكس الأكاديمية التفاعلية والمشرف الذكي متاحة للمشتركين داخل الموقع فقط — أنشئ حسابك واختر الباقة للاشتراك الآن.'
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         />
 
       </main>
-
-      {/* AI Lab Advisor Modal from Landing Page */}
-      <AILabAdvisorModal
-        isOpen={isLandingAIModalOpen}
-        onClose={() => setIsLandingAIModalOpen(false)}
-        universityName={actUniv}
-        academicYear={actLevel}
-        currentExperiment={null}
-      />
 
       {/* Floating WhatsApp Quick Action Button */}
       <a
@@ -491,6 +500,8 @@ interface AuthCardProps {
   onGuestAccess: () => void;
   loginPhone: string;
   setLoginPhone: (v: string) => void;
+  loginPassword: string;
+  setLoginPassword: (v: string) => void;
   handleLoginSubmit: (e: React.FormEvent) => void;
   isSubmittingLogin: boolean;
   loginFeedback: { success: boolean; msg: string } | null;
@@ -498,6 +509,8 @@ interface AuthCardProps {
   setActName: (v: string) => void;
   actPhone: string;
   setActPhone: (v: string) => void;
+  actPassword: string;
+  setActPassword: (v: string) => void;
   actUniv: string;
   setActUniv: (v: string) => void;
   actLevel: AcademicYear;
@@ -520,6 +533,8 @@ const AuthCard: React.FC<AuthCardProps> = ({
   onGuestAccess,
   loginPhone,
   setLoginPhone,
+  loginPassword,
+  setLoginPassword,
   handleLoginSubmit,
   isSubmittingLogin,
   loginFeedback,
@@ -527,6 +542,8 @@ const AuthCard: React.FC<AuthCardProps> = ({
   setActName,
   actPhone,
   setActPhone,
+  actPassword,
+  setActPassword,
   actUniv,
   setActUniv,
   actLevel,
@@ -540,6 +557,9 @@ const AuthCard: React.FC<AuthCardProps> = ({
   isSubmittingAct,
   actFeedback
 }) => {
+  const [showLoginPass, setShowLoginPass] = useState(false);
+  const [showActPass, setShowActPass] = useState(false);
+
   return (
     <div className="bg-white dark:bg-[#0a1838] rounded-3xl p-4 sm:p-6 relative border-2 border-slate-200 dark:border-[#00d2ff]/30 shadow-xl" style={{ WebkitTransform: 'translateZ(0)', transform: 'translateZ(0)' }}>
       
@@ -566,7 +586,7 @@ const AuthCard: React.FC<AuthCardProps> = ({
           }`}
         >
           <KeyRound className="w-3.5 h-3.5" />
-          <span>تفعيل كود الحساب</span>
+          <span>إنشاء حساب وتفعيل الكود</span>
         </button>
       </div>
 
@@ -604,6 +624,31 @@ const AuthCard: React.FC<AuthCardProps> = ({
               className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#070e1e] border border-slate-300 dark:border-[#00d2ff]/25 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-[#0088ff] dark:focus:border-[#00d2ff] focus:ring-1 focus:ring-[#0088ff] dark:focus:ring-[#00d2ff] transition"
               required
             />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff]" />
+              <span>كلمة السر الخاصة بك:</span>
+            </label>
+            <div className="relative">
+              <input
+                type={showLoginPass ? 'text' : 'password'}
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="أدخل كلمة السر الخاصة بك"
+                className="w-full px-3.5 pl-10 py-2.5 bg-slate-50 dark:bg-[#070e1e] border border-slate-300 dark:border-[#00d2ff]/25 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-[#0088ff] dark:focus:border-[#00d2ff] focus:ring-1 focus:ring-[#0088ff] dark:focus:ring-[#00d2ff] transition"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowLoginPass(!showLoginPass)}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition"
+                aria-label={showLoginPass ? 'إخفاء كلمة السر' : 'إظهار كلمة السر'}
+              >
+                {showLoginPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           <button
@@ -658,20 +703,48 @@ const AuthCard: React.FC<AuthCardProps> = ({
             />
           </div>
 
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <Phone className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff]" />
-              <span>رقم الهاتف:</span>
-            </label>
-            <input
-              type="text"
-              value={actPhone}
-              onChange={(e) => setActPhone(e.target.value)}
-              placeholder="771234567"
-              dir="ltr"
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-[#070e1e] border border-slate-300 dark:border-[#00d2ff]/25 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-[#0088ff] dark:focus:border-[#00d2ff] focus:ring-1 focus:ring-[#0088ff] dark:focus:ring-[#00d2ff] transition"
-              required
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <Phone className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff]" />
+                <span>رقم الهاتف:</span>
+              </label>
+              <input
+                type="text"
+                value={actPhone}
+                onChange={(e) => setActPhone(e.target.value)}
+                placeholder="771234567"
+                dir="ltr"
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-[#070e1e] border border-slate-300 dark:border-[#00d2ff]/25 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-[#0088ff] dark:focus:border-[#00d2ff] focus:ring-1 focus:ring-[#0088ff] dark:focus:ring-[#00d2ff] transition"
+                required
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-blue-600 dark:text-[#00d2ff]" />
+                <span>كلمة السر الخاصة بك:</span>
+              </label>
+              <div className="relative">
+                <input
+                  type={showActPass ? 'text' : 'password'}
+                  value={actPassword}
+                  onChange={(e) => setActPassword(e.target.value)}
+                  placeholder="أدخل كلمة سر لحسابك"
+                  minLength={4}
+                  className="w-full px-3 pl-9 py-2 bg-slate-50 dark:bg-[#070e1e] border border-slate-300 dark:border-[#00d2ff]/25 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-[#0088ff] dark:focus:border-[#00d2ff] focus:ring-1 focus:ring-[#0088ff] dark:focus:ring-[#00d2ff] transition"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowActPass(!showActPass)}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition"
+                  aria-label={showActPass ? 'إخفاء كلمة السر' : 'إظهار كلمة السر'}
+                >
+                  {showActPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

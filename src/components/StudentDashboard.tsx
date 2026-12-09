@@ -21,6 +21,7 @@ import {
   ArrowLeft,
   Layers,
   Code2,
+  Bot,
 } from 'lucide-react';
 import {
   LabItem,
@@ -34,12 +35,14 @@ import { TrialStatus } from '../services/authStorage';
 
 export type LabTabId =
   | 'dashboard'
+  | 'academic_map'
   | 'curriculum'
   | 'circuit_wizard'
   | 'workbench'
   | 'voltmeter'
   | 'pid'
   | 'robotics'
+  | 'rover_3d'
   | 'plc'
   | 'pneumatics'
   | 'arduino'
@@ -53,11 +56,13 @@ interface StudentDashboardProps {
 }
 
 const VALID_INTERNAL_TABS: Set<string> = new Set([
+  'academic_map',
   'circuit_wizard',
   'workbench',
   'voltmeter',
   'pid',
   'robotics',
+  'rover_3d',
   'plc',
   'pneumatics',
   'arduino',
@@ -85,6 +90,8 @@ function getLabIcon(iconName: string) {
       return <BookOpen className="w-5 h-5 text-amber-400" />;
     case 'calculator':
       return <Calculator className="w-5 h-5 text-[#00d2ff]" />;
+    case 'bot':
+      return <Bot className="w-5 h-5 text-[#00d2ff]" />;
     default:
       return <Cpu className="w-5 h-5 text-[#00d2ff]" />;
   }
@@ -247,6 +254,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             >
               <PlayCircle className="w-4 h-4" />
               <span>تشغيل المختبر الواقعي فوراً</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onEnterLab('academic_map')}
+              className="px-4 py-2.5 rounded-xl bg-cyan-50 hover:bg-cyan-100 dark:bg-[#0e2554] dark:hover:bg-[#153472] text-cyan-800 dark:text-[#00d2ff] text-xs font-black flex items-center gap-2 border border-cyan-300 dark:border-[#00d2ff]/40 shadow-sm transition active:scale-95"
+            >
+              <Compass className="w-4 h-4" />
+              <span>خريطة الميكاترونكس الأكاديمية</span>
             </button>
 
             {!currentUser && onOpenActivationModal && (
@@ -471,13 +487,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       />
                     </div>
                   ) : (
-                    <div className="h-20 bg-gradient-to-r from-[#0a1838] via-[#0e2554] to-[#08132d] flex items-center justify-between px-4 border-b border-white/10">
+                    <div className="h-20 bg-gradient-to-r from-blue-50 via-sky-50 to-indigo-50 dark:from-[#0a1838] dark:via-[#0e2554] dark:to-[#08132d] flex items-center justify-between px-4 border-b border-slate-200 dark:border-white/10">
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-black border ${typeBadge.color}`}>
                         {typeBadge.icon}
                         <span>{typeBadge.label}</span>
                       </span>
                       {isWatched && (
-                        <span className="text-[10px] font-bold text-emerald-400 flex items-center gap-1">
+                        <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>تم الاطلاع</span>
                         </span>

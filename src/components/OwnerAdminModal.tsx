@@ -40,7 +40,9 @@ import {
   Activity,
   CheckCircle2,
   LogOut,
-  Megaphone
+  Megaphone,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { StudentUser, Experiment, AcademicYear, LabCategory, AccessRequest, ActivationCodeRecord } from '../types/mechatronics';
 import { authStorage, DEFAULT_OWNER_PASSWORD, MASTER_OWNER_PASSWORDS } from '../services/authStorage';
@@ -60,6 +62,7 @@ import { OwnerServicesMarketingTab } from './OwnerServicesMarketingTab';
 import { OwnerSupabaseContentTab } from './OwnerSupabaseContentTab';
 import { supabasePlatformService } from '../services/supabasePlatformService';
 import { isSupabaseConfigured } from '../lib/supabaseClient';
+import { useAppTheme } from '../services/themeStorage';
 
 interface OwnerAdminModalProps {
   isOpen: boolean;
@@ -76,6 +79,7 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
   standalone = false,
   onLogout,
 }) => {
+  const { isDark, toggleTheme } = useAppTheme();
   const [activeTab, setActiveTab] = useState<'supabase_content' | 'requests' | 'users' | 'create_account' | 'activation_codes' | 'activate' | 'add_lesson' | 'services_marketing' | 'security'>('supabase_content');
   const [codeSearchQuery, setCodeSearchQuery] = useState<string>('');
   const [codePackageFilter, setCodePackageFilter] = useState<'all' | 'term1' | 'term2' | 'annual' | 'available' | 'used'>('all');
@@ -298,7 +302,7 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
     setRequestActionFeedback(null);
     const res = await authStorage.activateUserByPhoneInDatabase(reqItem.phone);
     if (res.success) {
-      setRequestActionFeedback({ success: true, msg: `تمت الموافقة وتفعيل الطالب (${reqItem.name}) برقم ${reqItem.phone} في Neon بنجاح!` });
+      setRequestActionFeedback({ success: true, msg: `تمت الموافقة وتفعيل الطالب (${reqItem.name}) برقم ${reqItem.phone} في Supabase بنجاح!` });
       await loadData();
     } else {
       setRequestActionFeedback({ success: false, msg: res.message });
@@ -446,7 +450,7 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
   const pendingUsers = usersList.filter(u => !u.isActivated).length;
 
   return (
-    <div className={standalone ? 'w-full' : 'fixed inset-0 z-50 bg-slate-900/50 dark:bg-[#040915]/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-4'}>
+    <div className={standalone ? 'w-full' : 'fixed inset-0 z-50 bg-slate-900/55 dark:bg-[#040915]/90 flex items-center justify-center p-3 sm:p-4'}>
       <div className={`bg-white dark:bg-[#0a1329] border-2 border-blue-200 dark:border-[#00d2ff]/40 rounded-3xl w-full flex flex-col shadow-2xl overflow-hidden font-sans text-slate-900 dark:text-slate-100 ring-1 ring-amber-400/30 dark:ring-[#f59e0b]/30 ${
         standalone ? 'max-w-6xl mx-auto min-h-[75vh]' : 'max-w-4xl max-h-[90vh]'
       }`}>
@@ -472,6 +476,18 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            {!standalone && (
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-blue-50 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition flex items-center gap-1.5 text-xs font-bold shadow-xs"
+                title={isDark ? 'الوضع النهاري (الأساسي)' : 'الوضع الليلي (اختياري)'}
+              >
+                {isDark ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-blue-700" />}
+                <span className="hidden sm:inline">{isDark ? 'نهاري' : 'ليلي'}</span>
+              </button>
+            )}
+
             <button
               onClick={loadData}
               disabled={isLoadingDb}
@@ -783,7 +799,7 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
                           <Inbox className="w-8 h-8 mx-auto mb-2 opacity-50 text-blue-600 dark:text-blue-400" />
                           <p className="font-semibold text-slate-700 dark:text-slate-400">لا توجد طلبات اشتراك في هذا القسم حالياً</p>
                           <span className="text-[11px] text-slate-500 dark:text-slate-600 block mt-1">
-                            عندما يقوم أي طالب بالتسجيل من هاتفه ستظهر طلباته هنا فوراً عبر قاعدة بيانات Neon
+                            عندما يقوم أي طالب بالتسجيل من هاتفه ستظهر طلباته هنا فوراً عبر قاعدة بيانات Supabase
                           </span>
                         </td>
                       </tr>
@@ -2036,7 +2052,7 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
                   className="flex-1 py-2.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl font-bold transition shadow-md shadow-amber-600/20 dark:shadow-amber-950 flex items-center justify-center gap-1.5"
                 >
                   <Check className="w-4 h-4" />
-                  <span>حفظ التعديلات في Neon</span>
+                  <span>حفظ التعديلات في Supabase</span>
                 </button>
                 <button
                   type="button"

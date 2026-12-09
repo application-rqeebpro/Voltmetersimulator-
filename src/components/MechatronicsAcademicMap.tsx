@@ -12,17 +12,22 @@ import {
   ShieldCheck,
   Compass,
   Zap,
-  GraduationCap
+  GraduationCap,
+  Lock
 } from 'lucide-react';
 
 interface MechatronicsAcademicMapProps {
   onOpenAIAdvisor: (promptText: string) => void;
   universityName?: string;
+  previewMode?: boolean;
+  onRequireSubscription?: () => void;
 }
 
 export const MechatronicsAcademicMap: React.FC<MechatronicsAcademicMapProps> = ({
   onOpenAIAdvisor,
-  universityName = 'جامعة صنعاء / الجامعات اليمنية'
+  universityName = 'جامعة صنعاء / الجامعات اليمنية',
+  previewMode = false,
+  onRequireSubscription,
 }) => {
   const [activeStage, setActiveStage] = useState<number>(1);
 
@@ -100,21 +105,55 @@ export const MechatronicsAcademicMap: React.FC<MechatronicsAcademicMapProps> = (
   ];
 
   return (
-    <div className="w-full py-10 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-slate-50 via-sky-50/30 to-slate-100 dark:from-[#040915] dark:via-[#060c1d] dark:to-[#0a1329] transition-colors font-sans">
+    <div className={`w-full ${previewMode ? 'py-10 px-4 sm:px-6 lg:px-8 mt-8 rounded-3xl border border-slate-200 dark:border-[#00d2ff]/20' : 'py-6 px-3 sm:px-6 rounded-3xl border border-slate-200 dark:border-[#00d2ff]/20'} bg-gradient-to-b from-white via-sky-50/40 to-slate-50 dark:from-[#040915] dark:via-[#060c1d] dark:to-[#0a1329] transition-colors font-sans`}>
       <div className="max-w-6xl mx-auto">
         
         {/* Section Header */}
-        <div className="text-center mb-12">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-600 dark:text-[#00d2ff] text-xs font-bold mb-4 shadow-sm">
+        <div className="text-center mb-8 sm:mb-10">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-700 dark:text-[#00d2ff] text-xs font-bold mb-4 shadow-sm">
             <Compass className="w-4 h-4" />
-            <span>الخريطة الأكاديمية الشاملة لطلاب الميكاترونكس في اليمن</span>
+            <span>
+              {previewMode
+                ? 'نموذج توضيحي ضمن خدمات المنصة (يتطلب الاشتراك للاستخدام التفاعلي)'
+                : 'الخريطة الأكاديمية الشاملة لطلاب الميكاترونكس في اليمن'}
+            </span>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
+          <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
             🗺️ خريطة الميكاترونكس الأكاديمية
           </h2>
           <p className="mt-3 text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
-            استعرض المنهج الدراسي المتكامل، البرامج الهندسية المعتمدة، والمعامل التخصصية من السنة الأولى وحتى مشروع التخرج، مع إمكانية الشرح الفوري عبر المشرف الذكي.
+            {previewMode
+              ? 'تعرف على المنهج الدراسي المتكامل، البرمجيات الهندسية، والمعامل التخصصية المتوفرة داخل المنصة من السنة الأولى وحتى التخرج. للتفاعل مع الخريطة وتشغيل الشرح الذكي يجب الاشتراك والدخول للموقع.'
+              : 'استعرض المنهج الدراسي المتكامل، البرامج الهندسية المعتمدة، والمعامل التخصصية من السنة الأولى وحتى مشروع التخرج، مع إمكانية الشرح الفوري عبر المشرف الذكي.'}
           </p>
+
+          {previewMode && (
+            <div className="mt-5 max-w-3xl mx-auto bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-500/40 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-right shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-400/40 flex items-center justify-center shrink-0">
+                  <Lock className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-xs sm:text-sm font-black text-amber-900 dark:text-amber-200">
+                    هذه معاينة توضيحية لخدمة خريطة الميكاترونكس الأكاديمية
+                  </h4>
+                  <p className="text-[11px] sm:text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
+                    الخدمة الكاملة والتفاعل مع المشرف الذكي متاحة للمشتركين داخل الموقع فقط.
+                  </p>
+                </div>
+              </div>
+              {onRequireSubscription && (
+                <button
+                  type="button"
+                  onClick={onRequireSubscription}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-[#f59e0b] to-[#d97706] hover:from-[#fbbf24] hover:to-[#b45309] text-[#040915] rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-md shrink-0 transition active:scale-95"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>اشترك الآن للاستخدام الكامل</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Stage Selector Tabs */}
@@ -220,11 +259,22 @@ export const MechatronicsAcademicMap: React.FC<MechatronicsAcademicMapProps> = (
                       </div>
 
                       <button
-                        onClick={() => onOpenAIAdvisor(`اشرح لي أداة ${sw.name} وما هي استخداماتها الأساسية في مشاريع وتطبيقات الميكاترونكس؟`)}
-                        className="px-3 py-1.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 shadow-sm"
+                        type="button"
+                        onClick={() => {
+                          if (previewMode) {
+                            onRequireSubscription?.();
+                          } else {
+                            onOpenAIAdvisor(`اشرح لي أداة ${sw.name} وما هي استخداماتها الأساسية في مشاريع وتطبيقات الميكاترونكس؟`);
+                          }
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 shadow-sm ${
+                          previewMode
+                            ? 'bg-slate-200 dark:bg-slate-800 hover:bg-amber-500 hover:text-[#040915] text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700'
+                            : 'bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white'
+                        }`}
                       >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>اشرح لي هذا</span>
+                        {previewMode ? <Lock className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
+                        <span>{previewMode ? 'للمشتركين' : 'اشرح لي هذا'}</span>
                       </button>
                     </div>
                   ))}
@@ -263,11 +313,22 @@ export const MechatronicsAcademicMap: React.FC<MechatronicsAcademicMapProps> = (
                       </div>
 
                       <button
-                        onClick={() => onOpenAIAdvisor(`اشرح لي تفاصيل ${lab.name} والأجهزة والمعدات المستخدمة فيه لطلاب الميكاترونكس في اليمن.`)}
-                        className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 shadow-sm"
+                        type="button"
+                        onClick={() => {
+                          if (previewMode) {
+                            onRequireSubscription?.();
+                          } else {
+                            onOpenAIAdvisor(`اشرح لي تفاصيل ${lab.name} والأجهزة والمعدات المستخدمة فيه لطلاب الميكاترونكس في اليمن.`);
+                          }
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 shadow-sm ${
+                          previewMode
+                            ? 'bg-slate-200 dark:bg-slate-800 hover:bg-amber-500 hover:text-[#040915] text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700'
+                            : 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white'
+                        }`}
                       >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>اشرح لي هذا</span>
+                        {previewMode ? <Lock className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
+                        <span>{previewMode ? 'للمشتركين' : 'اشرح لي هذا'}</span>
                       </button>
                     </div>
                   ))}
@@ -283,10 +344,20 @@ export const MechatronicsAcademicMap: React.FC<MechatronicsAcademicMapProps> = (
                 <span>جميع البرامج والمعامل مطابقة للمناهج الهندسية المعتمدة في الجامعات اليمنية والعربية.</span>
               </div>
               <button
-                onClick={() => onOpenAIAdvisor(`لدي استفسار عام حول المنهج الدراسي الكامل وخريطة مادة الميكاترونكس للسنة ${stage.id}. هل يمكنك إرشادي؟`)}
-                className="text-cyan-600 dark:text-[#00d2ff] hover:underline font-bold flex items-center gap-1"
+                type="button"
+                onClick={() => {
+                  if (previewMode) {
+                    onRequireSubscription?.();
+                  } else {
+                    onOpenAIAdvisor(`لدي استفسار عام حول المنهج الدراسي الكامل وخريطة مادة الميكاترونكس للسنة ${stage.id}. هل يمكنك إرشادي؟`);
+                  }
+                }}
+                className="text-cyan-700 dark:text-[#00d2ff] hover:underline font-bold flex items-center gap-1.5"
               >
-                <span>اسأل المشرف الذكي عن هذه المرحلة</span>
+                {previewMode && <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />}
+                <span>
+                  {previewMode ? 'اشترك لاستخدام المشرف الذكي لهذه المرحلة' : 'اسأل المشرف الذكي عن هذه المرحلة'}
+                </span>
                 <ArrowRight className="w-3.5 h-3.5 rotate-180" />
               </button>
             </div>

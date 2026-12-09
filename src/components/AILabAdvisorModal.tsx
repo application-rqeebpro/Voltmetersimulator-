@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Bot, Send, Sparkles, X, Loader2 } from 'lucide-react';
 import { Experiment } from '../types/mechatronics';
 
@@ -8,6 +8,7 @@ interface AILabAdvisorModalProps {
   currentExperiment?: Experiment | null;
   universityName: string;
   academicYear: number;
+  initialPrompt?: string;
 }
 
 export const AILabAdvisorModal: React.FC<AILabAdvisorModalProps> = ({
@@ -16,6 +17,7 @@ export const AILabAdvisorModal: React.FC<AILabAdvisorModalProps> = ({
   currentExperiment,
   universityName,
   academicYear,
+  initialPrompt,
 }) => {
   const [messages, setMessages] = useState<{ role: 'user' | 'assistant'; text: string }[]>([
     {
@@ -27,6 +29,7 @@ export const AILabAdvisorModal: React.FC<AILabAdvisorModalProps> = ({
   ]);
   const [input, setInput] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const lastDispatchedPromptRef = useRef<string>('');
 
   const quickQuestions = [
     'كيف أضبط بارامترات متحكم PID عملياً بدون حدوث تجاوز خطير (Overshoot)؟',
@@ -36,15 +39,13 @@ export const AILabAdvisorModal: React.FC<AILabAdvisorModalProps> = ({
     'ما الفرق بين التلامس NO و NC في برمجة مخطط السلم PLC Ladder؟'
   ];
 
-  if (!isOpen) return null;
-
-  const handleSend = async (questionText?: string) => {
-    const textToSend = questionText || input.trim();
+  const handleSend = useCallback(async (questionText?: string) => {
+    const textToSend = (questionText ?? input).trim();
     if (!textToSend || isLoading) return;
 
     const userMsg = { role: 'user' as const, text: textToSend };
     setMessages(prev => [...prev, userMsg]);
-    setInput('');
+    if (!questionText) setInput('');
     setIsLoading(true);
 
     try {
@@ -77,10 +78,24 @@ export const AILabAdvisorModal: React.FC<AILabAdvisorModalProps> = ({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [input, isLoading, currentExperiment, universityName, academicYear]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      lastDispatchedPromptRef.current = '';
+      return;
+    }
+    const cleanInitial = initialPrompt?.trim();
+    if (cleanInitial && lastDispatchedPromptRef.current !== cleanInitial) {
+      lastDispatchedPromptRef.current = cleanInitial;
+      void handleSend(cleanInitial);
+    }
+  }, [isOpen, initialPrompt, handleSend]);
+
+  if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-[#040915]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-[#040915]/85 flex items-center justify-center p-3 sm:p-4">
       <div className="bg-white dark:bg-[#0a1329] border-2 border-slate-200 dark:border-[#00d2ff]/40 rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden font-sans text-slate-900 dark:text-slate-100 ring-1 ring-amber-300/40 dark:ring-[#f59e0b]/30">
         {/* Modal Header */}
         <div className="p-4 bg-slate-50 dark:bg-[#060c1d] border-b border-slate-200 dark:border-[#00d2ff]/20 flex items-center justify-between">

@@ -77,6 +77,16 @@ export const DEFAULT_LABS_SEED: LabItem[] = [
     sort_order: 5,
   },
   {
+    id: 'rover_3d',
+    name: 'محاكي الروبوت ثلاثي الأبعاد (3D RoverKit)',
+    description: 'برمجة وتحريك سيارة روبوتية ثلاثية الأبعاد بأربع عجلات وحساس مسافة HC-SR04 لتفادي العوائق.',
+    url: 'internal://rover_3d',
+    category: 'robotics',
+    icon: 'bot',
+    is_active: true,
+    sort_order: 6,
+  },
+  {
     id: 'plc',
     name: 'معمل التحكم الصناعي والـ PLC (Ladder Logic)',
     description: 'برمجة المخطط السلمي Ladder Logic ومؤقتات الصناعة والمشغلات.',
@@ -571,7 +581,14 @@ export const supabasePlatformService = {
   // 3. LABS TABLE (المختبرات المتاحة)
   // =========================================================================
   async fetchLabs(): Promise<LabItem[]> {
-    const localLabs = readLocalJson<LabItem[]>(LOCAL_LABS_KEY, DEFAULT_LABS_SEED);
+    const ensureDefaultSeeds = (items: LabItem[]): LabItem[] => {
+      const existingIds = new Set(items.map((item) => item.id));
+      const missingSeeds = DEFAULT_LABS_SEED.filter((seed) => !existingIds.has(seed.id));
+      if (missingSeeds.length === 0) return items;
+      return [...items, ...missingSeeds].sort((a, b) => (a.sort_order ?? 99) - (b.sort_order ?? 99));
+    };
+
+    const localLabs = ensureDefaultSeeds(readLocalJson<LabItem[]>(LOCAL_LABS_KEY, DEFAULT_LABS_SEED));
 
     if (supabase && isSupabaseConfigured) {
       try {
@@ -582,8 +599,9 @@ export const supabasePlatformService = {
           .order('sort_order', { ascending: true });
 
         if (!error && Array.isArray(data) && data.length > 0) {
-          writeLocalJson(LOCAL_LABS_KEY, data);
-          return data as LabItem[];
+          const merged = ensureDefaultSeeds(data as LabItem[]);
+          writeLocalJson(LOCAL_LABS_KEY, merged);
+          return merged;
         }
       } catch (e) {
         console.warn('Supabase fetchLabs error:', e);
@@ -885,6 +903,73 @@ export const supabasePlatformService = {
     }
 
     return nextStats;
+  },
+
+  async recordEngineerFactoryProgress(payload: {
+    studentId: string;
+    studentName: string;
+    phone?: string;
+    lessonId: string;
+    lessonTitle: string;
+    languageUsed?: string;
+    lastDistanceCm?: number;
+  }): Promise<{ success: boolean; syncedToSupabase: boolean; message: string }> {
+    const nowIso = new Date().toISOString();
+    const record = {
+      id: `${payload.studentId}_${payload.lessonId}`,
+      student_id: payload.studentId,
+      student_name: payload.studentName,
+      phone: payload.phone || '',
+      lesson_id: payload.lessonId,
+      lesson_title: payload.lessonTitle,
+      status: 'completed',
+      progress_percent: 100,
+      language_used: payload.languageUsed || 'javascript',
+      last_distance_cm: payload.lastDistanceCm ?? null,
+      completed_at: nowIso,
+      updated_at: nowIso,
+    };
+
+    const localKey = 'yemen_engineer_factory_progress_v1';
+    const currentLocal = readLocalJson<Record<string, typeof record>>(localKey, {});
+    currentLocal[record.id] = record;
+    writeLocalJson(localKey, currentLocal);
+
+    // Sync overall lab statistics as well
+    await this.recordLabCompletion(payload.studentId, payload.lessonId, payload.phone);
+
+    if (supabase && isSupabaseConfigured) {
+      try {
+        const { error } = await supabase
+          .from('engineer_factory_progress')
+          .upsert(record, { onConflict: 'id' });
+
+        if (!error) {
+          return {
+            success: true,
+            syncedToSupabase: true,
+            message: 'تم تسجيل إكمال الدرس في جدول engineer_factory_progress على Supabase بنجاح!',
+          };
+        }
+        return {
+          success: true,
+          syncedToSupabase: false,
+          message: `تم حفظ التقدم محلياً وتحديث الإحصائيات (ملاحظة Supabase: ${error.message}).`,
+        };
+      } catch (err: any) {
+        return {
+          success: true,
+          syncedToSupabase: false,
+          message: `تم حفظ التقدم محلياً بنجاح (${err?.message || 'تعذر الوصول الفوري لقاعدة البيانات'}).`,
+        };
+      }
+    }
+
+    return {
+      success: true,
+      syncedToSupabase: false,
+      message: 'تم تسجيل إكمال الدرس محلياً بنجاح (أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY للمزامنة السحابية).',
+    };
   },
 
   // =========================================================================
