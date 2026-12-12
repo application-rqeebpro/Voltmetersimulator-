@@ -683,7 +683,7 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
             }`}
           >
             <Megaphone className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />
-            <span>شرح الخدمات وبوسترات النشر</span>
+            <span>استوديو الفيديو والإعلانات الممولة والصور</span>
           </button>
 
           <button
@@ -1496,7 +1496,7 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
                     </div>
                     <div>
                       <h4 className="font-bold text-slate-900 dark:text-white text-sm">كلمة سر المالك الحالية النشطة</h4>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400">تُستخدم هذه الكلمة لتسجيل دخول المالك عبر أيقونة الدرع في شاشة الدخول</p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400">تُستخدم هذه الكلمة لتسجيل دخول المالك عبر بوابة الإدارة المستقلة فقط</p>
                     </div>
                   </div>
 

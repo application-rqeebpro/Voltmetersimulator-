@@ -8,6 +8,7 @@ import dbStatusHandler from './api/db-status.js';
 import requestsHandler from './api/requests.js';
 import authHandler from './api/auth.js';
 import ownerHandler from './api/owner.js';
+import ttsYemeniHandler from './api/tts-yemeni.js';
 import { initDatabase, getDatabaseUrl } from './lib/db.js';
 
 dotenv.config();
@@ -15,17 +16,27 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT) : 3000;
 
-app.use(express.json());
+app.use(express.json({ limit: '4mb' }));
 
 // Neon PostgreSQL database endpoints
 app.all('/api/db-status', (req: Request, res: Response) => dbStatusHandler(req, res));
 app.all('/api/requests', (req: Request, res: Response) => requestsHandler(req, res));
 app.all('/api/auth', (req: Request, res: Response) => authHandler(req, res));
 app.all('/api/owner', (req: Request, res: Response) => ownerHandler(req, res));
+app.all('/api/tts-yemeni', (req: Request, res: Response) => ttsYemeniHandler(req, res));
 
 // Initialize Google GenAI if key is present
 const apiKey = process.env.GEMINI_API_KEY || '';
-const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
+const ai = apiKey
+  ? new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    })
+  : null;
 
 // AI Mechatronics Lab Assistant endpoint
 app.post('/api/ai-lab-assistant', async (req: Request, res: Response) => {

@@ -383,23 +383,6 @@ export const authStorage = {
     const cleanPhone = phone.trim();
     const cleanPass = password.trim();
 
-    // 0. Check Owner credentials first so Owner can enter and use the main site directly
-    if (this.isOwnerIdentifier(cleanPhone)) {
-      const ownerRes = this.loginOwner(cleanPass);
-      if (ownerRes.success && ownerRes.user) {
-        return {
-          success: true,
-          user: ownerRes.user,
-          message: 'مرحباً بك يا مالك المنصة! تم فتح جميع المختبرات والخدمات بصلاحية كاملة.',
-          dbConnected: isSupabaseConfigured
-        };
-      }
-      return {
-        success: false,
-        message: 'كلمة مرور المالك غير صحيحة.'
-      };
-    }
-
     // 1. Check Supabase profiles if configured
     if (isSupabaseConfigured) {
       const supaRes = await supabasePlatformService.loginWithProfile(cleanPhone, cleanPass);
@@ -451,19 +434,6 @@ export const authStorage = {
 
   loginUser(phone: string, password: string): { success: boolean; user?: StudentUser; message: string; notActivated?: boolean } {
     const cleanPhone = phone.trim();
-    const cleanPass = password.trim();
-
-    if (this.isOwnerIdentifier(cleanPhone)) {
-      const ownerRes = this.loginOwner(cleanPass);
-      if (ownerRes.success && ownerRes.user) {
-        return {
-          success: true,
-          user: ownerRes.user,
-          message: 'مرحباً بك يا مالك المنصة! تم فتح جميع المختبرات والخدمات بصلاحية كاملة.'
-        };
-      }
-      return { success: false, message: 'كلمة مرور المالك غير صحيحة' };
-    }
 
     const users = this.getUsers();
     const user = users.find(u => u.phone === cleanPhone);

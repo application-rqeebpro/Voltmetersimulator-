@@ -1,6 +1,6 @@
 import { PlatformServiceItem, ServiceArtworkId } from '../data/platformServicesData';
 
-export type PosterFormat = 'square' | 'story';
+export type PosterFormat = 'square' | 'story' | 'landscape';
 export type PosterTheme = 'royal' | 'daylight';
 
 const LOGO_PRIMARY = '/assets/aistudio/file_000000000d48821188133d620fdf63d2_8465ede0.png';
@@ -8,7 +8,7 @@ const LOGO_FALLBACK = '/logo.png';
 
 let cachedLogoImg: HTMLImageElement | null = null;
 
-function loadLogoImage(): Promise<HTMLImageElement | null> {
+export function loadLogoImage(): Promise<HTMLImageElement | null> {
   if (cachedLogoImg && cachedLogoImg.complete && cachedLogoImg.naturalWidth > 0) {
     return Promise.resolve(cachedLogoImg);
   }
@@ -31,7 +31,7 @@ function loadLogoImage(): Promise<HTMLImageElement | null> {
   });
 }
 
-function roundRectPath(
+export function roundRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -49,7 +49,7 @@ function roundRectPath(
   ctx.closePath();
 }
 
-function wrapTextLines(
+export function wrapTextLines(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number
@@ -71,7 +71,7 @@ function wrapTextLines(
   return lines;
 }
 
-function drawEngineeringGrid(
+export function drawEngineeringGrid(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
@@ -143,7 +143,7 @@ function drawDecorativeGear(
   ctx.restore();
 }
 
-function drawServiceArtwork(
+export function drawServiceArtwork(
   ctx: CanvasRenderingContext2D,
   id: ServiceArtworkId,
   x: number,
@@ -986,9 +986,10 @@ export async function renderServicePosterDataUrl(
   }
 
   const isStory = options.format === 'story';
+  const isLandscape = options.format === 'landscape';
   const isRoyal = options.theme === 'royal';
-  const W = 1080;
-  const H = isStory ? 1920 : 1080;
+  const W = isLandscape ? 1200 : 1080;
+  const H = isStory ? 1920 : isLandscape ? 628 : 1080;
 
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -1030,6 +1031,127 @@ export async function renderServicePosterDataUrl(
   ctx.lineWidth = 3;
   ctx.strokeStyle = isRoyal ? 'rgba(0, 210, 255, 0.35)' : 'rgba(0, 85, 234, 0.22)';
   ctx.stroke();
+
+  if (isLandscape) {
+    // Landscape Sponsored Banner Layout (1200x628)
+    const padX = 48;
+    const headerY = 38;
+    const logoSize = 84;
+    const logoCenterX = W - padX - logoSize / 2;
+    const logoCenterY = headerY + logoSize / 2;
+
+    const logoImg = await loadLogoImage();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(logoCenterX, logoCenterY, logoSize / 2 + 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(logoCenterX, logoCenterY, logoSize / 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(logoCenterX - logoSize / 2, logoCenterY - logoSize / 2, logoSize, logoSize);
+    if (logoImg) {
+      ctx.drawImage(logoImg, logoCenterX - logoSize / 2, logoCenterY - logoSize / 2, logoSize, logoSize);
+    }
+    ctx.restore();
+
+    // Left artwork card (480x360)
+    const artX = padX;
+    const artY = 50;
+    const artW = 490;
+    const artH = 385;
+    drawServiceArtwork(
+      ctx,
+      service.id,
+      artX,
+      artY,
+      artW,
+      artH,
+      service.accentHex,
+      service.secondaryHex,
+      isRoyal
+    );
+
+    // Right column text
+    const colRightX = W - padX - logoSize - 18;
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = isRoyal ? '#ffffff' : '#0f172a';
+    ctx.font = '900 24px "Cairo", "Noto Sans Arabic", sans-serif';
+    ctx.fillText('المختبرات والمعامل الذكيه في اليمن', colRightX, headerY + 6);
+
+    ctx.fillStyle = isRoyal ? '#38bdf8' : '#0055ea';
+    ctx.font = '700 17px "Cairo", "Noto Sans Arabic", sans-serif';
+    ctx.fillText(`إعلان ممول • ${service.badge}`, colRightX, headerY + 42);
+
+    const maxTextW = W - padX - (artX + artW + 36);
+    let cy = headerY + logoSize + 24;
+    ctx.fillStyle = isRoyal ? '#fbbf24' : '#0055ea';
+    ctx.font = '900 32px "Cairo", "Noto Sans Arabic", sans-serif';
+    for (const line of wrapTextLines(ctx, service.title, maxTextW).slice(0, 2)) {
+      ctx.fillText(line, W - padX, cy);
+      cy += 42;
+    }
+
+    cy += 8;
+    ctx.fillStyle = isRoyal ? '#cbd5e1' : '#334155';
+    ctx.font = '600 19px "Cairo", "Noto Sans Arabic", sans-serif';
+    for (const line of wrapTextLines(ctx, service.summary, maxTextW).slice(0, 3)) {
+      ctx.fillText(line, W - padX, cy);
+      cy += 28;
+    }
+
+    // Highlight bullets compact
+    cy += 12;
+    for (const point of service.highlights.slice(0, 2)) {
+      ctx.fillStyle = isRoyal ? '#e2e8f0' : '#0f172a';
+      ctx.font = '700 17px "Cairo", "Noto Sans Arabic", sans-serif';
+      ctx.fillText(`✅ ${point}`, W - padX, cy);
+      cy += 28;
+    }
+
+    // Bottom Sponsored CTA Bar
+    const ctaY = H - 40 - 94;
+    roundRectPath(ctx, padX, ctaY, W - padX * 2, 94, 20);
+    const ctaGrad = ctx.createLinearGradient(padX, ctaY, W - padX, ctaY + 94);
+    ctaGrad.addColorStop(0, '#0055ea');
+    ctaGrad.addColorStop(1, '#0284c7');
+    ctx.fillStyle = ctaGrad;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.stroke();
+
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#fde68a';
+    ctx.font = '800 22px "Cairo", "Noto Sans Arabic", sans-serif';
+    ctx.fillText('🚀 تجربة مجانية كاملة 24 ساعة لجميع طلاب الهندسة في اليمن', W - padX - 24, ctaY + 16);
+
+    ctx.direction = 'ltr';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 18px "JetBrains Mono", monospace';
+    ctx.fillText('https://engaseel-lab.online', W - padX - 24, ctaY + 52);
+
+    const waW = 270;
+    const waH = 56;
+    const waX = padX + 22;
+    const waY = ctaY + 19;
+    roundRectPath(ctx, waX, waY, waW, waH, 14);
+    ctx.fillStyle = '#25D366';
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#04130a';
+    ctx.font = '900 23px "JetBrains Mono", monospace';
+    ctx.fillText('WA: 785500075', waX + waW / 2, waY + waH / 2 + 1);
+
+    return canvas.toDataURL('image/png', 1.0);
+  }
 
   // 2. Top Brand Header with Circular Logo
   const padX = 64;
