@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   Download,
   Copy,
@@ -26,8 +26,10 @@ import {
   Monitor,
   AlertCircle,
   Music,
+  Video,
+  PackageCheck,
 } from 'lucide-react';
-import { PLATFORM_SERVICES, PlatformServiceItem } from '../data/platformServicesData';
+import { PLATFORM_SERVICES, PlatformServiceItem, ServiceArtworkId } from '../data/platformServicesData';
 import {
   PosterFormat,
   PosterTheme,
@@ -53,6 +55,71 @@ import {
 } from '../utils/promoVideoRenderer';
 
 type StudioSection = 'video_studio' | 'posters' | 'sponsored_ads';
+type VideoGalleryFilter =
+  | 'all'
+  | 'flagship'
+  | 'circuits'
+  | 'robotics'
+  | 'automation'
+  | 'academic';
+
+const REAL_ROVER_DEMO_MP4 = '/assets/aistudio/Facebook_1138108629100707_720P_HD__3508df39.mp4';
+
+const SERVICE_GROUP_MAP: Record<ServiceArtworkId, VideoGalleryFilter> = {
+  platform_overview: 'academic',
+  realistic_circuits: 'circuits',
+  interactive_breadboard: 'circuits',
+  fluke_instruments: 'circuits',
+  pid_control: 'automation',
+  robotic_arm: 'robotics',
+  rover_3d: 'robotics',
+  engineer_factory: 'robotics',
+  academic_map: 'academic',
+  digital_library: 'academic',
+  plc_ladder: 'automation',
+  pneumatics_lab: 'automation',
+  arduino_uno: 'robotics',
+  ai_reports: 'academic',
+};
+
+interface CampaignThumbProps {
+  campaign: PromoVideoCampaign;
+  logoImg: HTMLImageElement | null;
+}
+
+const CampaignVideoThumb: React.FC<CampaignThumbProps> = React.memo(({ campaign, logoImg }) => {
+  const thumbRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = thumbRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const W = 448;
+    const H = 252;
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
+    const baseDur = getCampaignBaseDuration(campaign);
+    ctx.save();
+    ctx.clearRect(0, 0, W, H);
+    ctx.scale(W / 1280, H / 720);
+    renderPromoVideoFrame(ctx, 1280, 720, campaign, 1.35, baseDur, logoImg, '16:9');
+    ctx.restore();
+  }, [campaign, logoImg]);
+
+  return (
+    <canvas
+      ref={thumbRef}
+      width={448}
+      height={252}
+      className="w-full aspect-video object-cover bg-[#030816]"
+    />
+  );
+});
+
+CampaignVideoThumb.displayName = 'CampaignVideoThumb';
 
 export const OwnerServicesMarketingTab: React.FC = () => {
   const [studioSection, setStudioSection] = useState<StudioSection>('video_studio');
@@ -63,19 +130,27 @@ export const OwnerServicesMarketingTab: React.FC = () => {
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>(PROMO_VIDEO_CAMPAIGNS[0].id);
   const [customServiceIdForVideo, setCustomServiceIdForVideo] = useState<string>(PLATFORM_SERVICES[0].id);
   const [useCustomServiceVideo, setUseCustomServiceVideo] = useState<boolean>(false);
+  const [videoGalleryFilter, setVideoGalleryFilter] = useState<VideoGalleryFilter>('all');
+  const [pendingAutoAction, setPendingAutoAction] = useState<'play' | 'export' | null>(null);
 
-  const activeCampaign: PromoVideoCampaign = useCustomServiceVideo
-    ? buildVideoCampaignFromService(
-        PLATFORM_SERVICES.find((s) => s.id === customServiceIdForVideo) || PLATFORM_SERVICES[0]
-      )
-    : PROMO_VIDEO_CAMPAIGNS.find((c) => c.id === selectedCampaignId) || PROMO_VIDEO_CAMPAIGNS[0];
+  const activeCampaign: PromoVideoCampaign = useMemo(() => {
+    if (useCustomServiceVideo) {
+      const svc =
+        PLATFORM_SERVICES.find((s) => s.id === customServiceIdForVideo) || PLATFORM_SERVICES[0];
+      return buildVideoCampaignFromService(svc);
+    }
+    return (
+      PROMO_VIDEO_CAMPAIGNS.find((c) => c.id === selectedCampaignId) || PROMO_VIDEO_CAMPAIGNS[0]
+    );
+  }, [useCustomServiceVideo, customServiceIdForVideo, selectedCampaignId]);
 
   const [videoAspect, setVideoAspect] = useState<VideoAspect>(activeCampaign.recommendedAspect);
   const [voicePersonaId, setVoicePersonaId] = useState<YemeniVoicePersona['id']>('yemeni_energetic');
   const [editableScript, setEditableScript] = useState<string>(activeCampaign.yemeniVoiceoverScript);
   const [includeAmbientMusic, setIncludeAmbientMusic] = useState<boolean>(true);
+  const [enableInstantBrowserVoice, setEnableInstantBrowserVoice] = useState<boolean>(true);
 
-  // Generated or Uploaded Voiceover State (keyed per campaign or current active)
+  // Generated or Uploaded Voiceover State
   const [voiceAudioUrl, setVoiceAudioUrl] = useState<string | null>(null);
   const [voiceAudioDuration, setVoiceAudioDuration] = useState<number | null>(null);
   const [isGeneratingVoice, setIsGeneratingVoice] = useState<boolean>(false);
@@ -88,14 +163,16 @@ export const OwnerServicesMarketingTab: React.FC = () => {
   const micChunksRef = useRef<BlobPart[]>([]);
 
   // Live Canvas Video Playback State
+  const videoStageRef = useRef<HTMLDivElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const voiceAudioElRef = useRef<HTMLAudioElement | null>(null);
   const [isPlayingPreview, setIsPlayingPreview] = useState<boolean>(false);
   const [previewElapsed, setPreviewElapsed] = useState<number>(0);
   const [logoImgState, setLogoImgState] = useState<HTMLImageElement | null>(null);
 
-  // Video Export State
+  // Video Export State (single + batch)
   const [isExportingVideo, setIsExportingVideo] = useState<boolean>(false);
+  const [isBatchExporting, setIsBatchExporting] = useState<boolean>(false);
   const [exportProgress, setExportProgress] = useState<number>(0);
   const [exportStatusMsg, setExportStatusMsg] = useState<string>('');
   const [exportedVideoUrl, setExportedVideoUrl] = useState<string | null>(null);
@@ -130,8 +207,51 @@ export const OwnerServicesMarketingTab: React.FC = () => {
     });
   }, []);
 
+  // Stop browser speech synthesis helper
+  const stopBrowserSpeech = useCallback(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
+  // Speak Arabic script during live preview when no studio WAV is attached yet
+  const speakPreviewScript = useCallback(
+    (scriptText: string) => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(scriptText);
+        const voices = window.speechSynthesis.getVoices();
+        const arVoice =
+          voices.find((v) => v.lang.toLowerCase().startsWith('ar-ye')) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith('ar-sa')) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
+        if (arVoice) utter.voice = arVoice;
+        utter.lang = arVoice?.lang || 'ar-SA';
+        utter.rate = 1.02;
+        utter.pitch = 1.0;
+        window.speechSynthesis.speak(utter);
+      } catch {
+        // ignore speech synthesis restrictions
+      }
+    },
+    []
+  );
+
+  // Clean up speech on unmount
+  useEffect(() => {
+    return () => {
+      stopBrowserSpeech();
+    };
+  }, [stopBrowserSpeech]);
+
   // Sync script & recommended aspect when switching campaigns
   useEffect(() => {
+    stopBrowserSpeech();
     setEditableScript(activeCampaign.yemeniVoiceoverScript);
     setVideoAspect(activeCampaign.recommendedAspect);
     setIsPlayingPreview(false);
@@ -142,7 +262,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
     setVoiceSuccessMsg(null);
     setExportedVideoUrl(null);
     setExportError(null);
-  }, [activeCampaign.id]);
+  }, [activeCampaign.id, activeCampaign.recommendedAspect, activeCampaign.yemeniVoiceoverScript, stopBrowserSpeech]);
 
   const effectiveTotalDuration =
     voiceAudioDuration && voiceAudioDuration > 2
@@ -172,9 +292,13 @@ export const OwnerServicesMarketingTab: React.FC = () => {
     );
   }, [activeCampaign, previewElapsed, effectiveTotalDuration, logoImgState, videoAspect, studioSection]);
 
-  // Real-time preview loop
+  // Real-time preview loop (with audio or instant Arabic voice fallback)
   useEffect(() => {
-    if (!isPlayingPreview) return;
+    if (!isPlayingPreview) {
+      stopBrowserSpeech();
+      return;
+    }
+
     let rafId = 0;
     const startOffset = previewElapsed;
     const startPerf = performance.now();
@@ -189,6 +313,8 @@ export const OwnerServicesMarketingTab: React.FC = () => {
       } catch {
         // ignore audio play block
       }
+    } else if (enableInstantBrowserVoice && startOffset < 1.0) {
+      speakPreviewScript(editableScript);
     }
 
     const tick = () => {
@@ -196,6 +322,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
       if (nextTime >= effectiveTotalDuration) {
         setPreviewElapsed(0);
         setIsPlayingPreview(false);
+        stopBrowserSpeech();
         if (voiceAudioElRef.current) {
           voiceAudioElRef.current.pause();
           voiceAudioElRef.current.currentTime = 0;
@@ -209,24 +336,35 @@ export const OwnerServicesMarketingTab: React.FC = () => {
     rafId = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(rafId);
+      stopBrowserSpeech();
       if (voiceAudioElRef.current) {
         voiceAudioElRef.current.pause();
       }
     };
-  }, [isPlayingPreview, effectiveTotalDuration, voiceAudioUrl, voiceAudioDuration]);
+  }, [
+    isPlayingPreview,
+    effectiveTotalDuration,
+    voiceAudioUrl,
+    voiceAudioDuration,
+    enableInstantBrowserVoice,
+    editableScript,
+    speakPreviewScript,
+    stopBrowserSpeech,
+  ]);
 
   const handleTogglePlayPreview = () => {
     setIsPlayingPreview((prev) => !prev);
   };
 
   const handleRestartPreview = () => {
+    stopBrowserSpeech();
     setIsPlayingPreview(false);
     setPreviewElapsed(0);
     if (voiceAudioElRef.current) {
       voiceAudioElRef.current.pause();
       voiceAudioElRef.current.currentTime = 0;
     }
-    setTimeout(() => setIsPlayingPreview(true), 40);
+    setTimeout(() => setIsPlayingPreview(true), 50);
   };
 
   // Generate Authentic Yemeni AI Voiceover via /api/tts-yemeni
@@ -261,7 +399,6 @@ export const OwnerServicesMarketingTab: React.FC = () => {
       const { url } = base64ToBlobUrl(data.audioBase64, data.mimeType || 'audio/wav');
       setVoiceAudioUrl(url);
 
-      // Probe WAV duration
       const probe = new Audio(url);
       probe.onloadedmetadata = () => {
         if (probe.duration && isFinite(probe.duration)) {
@@ -332,51 +469,154 @@ export const OwnerServicesMarketingTab: React.FC = () => {
     }
   };
 
-  // Export animated video + synced Yemeni audio
-  const handleExportVideo = async () => {
-    if (isExportingVideo) return;
+  // Export single animated video + synced audio
+  const handleExportVideo = useCallback(
+    async (overrideCampaign?: PromoVideoCampaign) => {
+      if (isExportingVideo || isBatchExporting) return;
+      const targetCamp = overrideCampaign || activeCampaign;
+      const targetAspect = overrideCampaign ? overrideCampaign.recommendedAspect : videoAspect;
+
+      stopBrowserSpeech();
+      setIsPlayingPreview(false);
+      setIsExportingVideo(true);
+      setExportProgress(0);
+      setExportStatusMsg(`جاري تجهيز مشاهد فيديو: ${targetCamp.title}...`);
+      setExportError(null);
+      setExportedVideoUrl(null);
+
+      const controller = new AbortController();
+      exportAbortRef.current = controller;
+
+      try {
+        const result: ExportVideoResult = await exportPromoVideoWithAudio({
+          campaign: targetCamp,
+          aspect: targetAspect,
+          audioUrl: overrideCampaign ? null : voiceAudioUrl,
+          includeAmbientMusic,
+          onProgress: (pct, msg) => {
+            setExportProgress(pct);
+            setExportStatusMsg(msg);
+          },
+          abortSignal: controller.signal,
+        });
+
+        const videoUrl = URL.createObjectURL(result.blob);
+        setExportedVideoUrl(videoUrl);
+        setExportedVideoExt(result.extension);
+        setExportProgress(100);
+        setExportStatusMsg('تم إنشاء الفيديو الإعلاني بجودة عالية! جاهز للتحميل والنشر.');
+
+        const a = document.createElement('a');
+        a.href = videoUrl;
+        a.download = `engaseel-${targetCamp.id}-${targetAspect.replace(':', 'x')}.${result.extension}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      } catch (err: any) {
+        setExportError(err?.message || 'حدث خطأ أثناء تصدير الفيديو.');
+      } finally {
+        setIsExportingVideo(false);
+        exportAbortRef.current = null;
+      }
+    },
+    [
+      isExportingVideo,
+      isBatchExporting,
+      activeCampaign,
+      videoAspect,
+      voiceAudioUrl,
+      includeAmbientMusic,
+      stopBrowserSpeech,
+    ]
+  );
+
+  // Batch export all 5 flagship videos sequentially
+  const handleExportFlagshipPack = async () => {
+    if (isExportingVideo || isBatchExporting) return;
+    stopBrowserSpeech();
     setIsPlayingPreview(false);
-    setIsExportingVideo(true);
-    setExportProgress(0);
-    setExportStatusMsg('جاري تجهيز مشاهد الفيديو...');
+    setIsBatchExporting(true);
     setExportError(null);
-    setExportedVideoUrl(null);
+    setExportProgress(0);
 
     const controller = new AbortController();
     exportAbortRef.current = controller;
 
     try {
-      const result: ExportVideoResult = await exportPromoVideoWithAudio({
-        campaign: activeCampaign,
-        aspect: videoAspect,
-        audioUrl: voiceAudioUrl,
-        includeAmbientMusic,
-        onProgress: (pct, msg) => {
-          setExportProgress(pct);
-          setExportStatusMsg(msg);
-        },
-        abortSignal: controller.signal,
-      });
+      for (let idx = 0; idx < PROMO_VIDEO_CAMPAIGNS.length; idx++) {
+        if (controller.signal.aborted) break;
+        const camp = PROMO_VIDEO_CAMPAIGNS[idx];
+        setExportStatusMsg(
+          `جاري تصدير الفيديو ${idx + 1} من ${PROMO_VIDEO_CAMPAIGNS.length}: ${camp.title}`
+        );
 
-      const videoUrl = URL.createObjectURL(result.blob);
-      setExportedVideoUrl(videoUrl);
-      setExportedVideoExt(result.extension);
+        const result = await exportPromoVideoWithAudio({
+          campaign: camp,
+          aspect: camp.recommendedAspect,
+          audioUrl: null,
+          includeAmbientMusic,
+          onProgress: (pct) => {
+            const overall = Math.round(((idx + pct / 100) / PROMO_VIDEO_CAMPAIGNS.length) * 100);
+            setExportProgress(overall);
+          },
+          abortSignal: controller.signal,
+        });
+
+        const videoUrl = URL.createObjectURL(result.blob);
+        const a = document.createElement('a');
+        a.href = videoUrl;
+        a.download = `engaseel-${camp.id}-${camp.recommendedAspect.replace(':', 'x')}.${result.extension}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        await new Promise((r) => setTimeout(r, 400));
+      }
       setExportProgress(100);
-      setExportStatusMsg('تم إنشاء الفيديو الإعلاني بجودة عالية! جاهز للتحميل والنشر.');
-
-      // Trigger download immediately
-      const a = document.createElement('a');
-      a.href = videoUrl;
-      a.download = `engaseel-${activeCampaign.id}-${videoAspect.replace(':', 'x')}.${result.extension}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      setExportStatusMsg('تم تصدير حزمة الفيديوهات الإعلانية الخمسة بنجاح!');
     } catch (err: any) {
-      setExportError(err?.message || 'حدث خطأ أثناء تصدير الفيديو.');
+      setExportError(err?.message || 'تم إيقاف تصدير الحزمة.');
     } finally {
-      setIsExportingVideo(false);
+      setIsBatchExporting(false);
       exportAbortRef.current = null;
     }
+  };
+
+  // Handle queued play/export after selecting a campaign or service video
+  useEffect(() => {
+    if (!pendingAutoAction) return;
+    const action = pendingAutoAction;
+    setPendingAutoAction(null);
+
+    const timer = setTimeout(() => {
+      videoStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (action === 'play') {
+        setPreviewElapsed(0);
+        setIsPlayingPreview(true);
+      } else if (action === 'export') {
+        void handleExportVideo();
+      }
+    }, 120);
+
+    return () => clearTimeout(timer);
+  }, [activeCampaign.id, pendingAutoAction, handleExportVideo]);
+
+  const selectCampaignAndAct = (
+    target: { type: 'flagship'; campaignId: string } | { type: 'service'; serviceId: string },
+    action: 'play' | 'export' | 'select'
+  ) => {
+    if (target.type === 'flagship') {
+      setUseCustomServiceVideo(false);
+      setSelectedCampaignId(target.campaignId);
+    } else {
+      setCustomServiceIdForVideo(target.serviceId);
+      setUseCustomServiceVideo(true);
+    }
+
+    if (action === 'select') {
+      videoStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    setPendingAutoAction(action);
   };
 
   const handleCopyText = (key: string, text: string) => {
@@ -384,6 +624,32 @@ export const OwnerServicesMarketingTab: React.FC = () => {
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 2000);
   };
+
+  // Build unified video library items for gallery
+  const serviceVideoItems = useMemo(
+    () =>
+      PLATFORM_SERVICES.map((svc) => ({
+        service: svc,
+        group: SERVICE_GROUP_MAP[svc.id],
+        campaign: buildVideoCampaignFromService(svc),
+      })),
+    []
+  );
+
+  const filteredGalleryItems = useMemo(() => {
+    if (videoGalleryFilter === 'flagship') return [];
+    if (videoGalleryFilter === 'all') return serviceVideoItems;
+    return serviceVideoItems.filter((item) => item.group === videoGalleryFilter);
+  }, [videoGalleryFilter, serviceVideoItems]);
+
+  const showFlagshipInGallery =
+    videoGalleryFilter === 'all' || videoGalleryFilter === 'flagship';
+
+  const showRealRoverMp4 =
+    activeCampaign.id === 'engineer_factory_3d' ||
+    activeCampaign.id === 'svc_engineer_factory' ||
+    activeCampaign.id === 'svc_rover_3d' ||
+    videoGalleryFilter === 'robotics';
 
   // =========================================================
   // SECTION 2: POSTERS LOGIC
@@ -454,23 +720,22 @@ export const OwnerServicesMarketingTab: React.FC = () => {
   const selectedAdService =
     PLATFORM_SERVICES.find((s) => s.id === selectedAdServiceId) || PLATFORM_SERVICES[0];
 
+  const fullPlatformCampaign = PROMO_VIDEO_CAMPAIGNS[0];
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Studio Top Navigation Bar */}
-      <div className="bg-gradient-to-r from-blue-50 via-white to-amber-50/70 dark:from-[#0a1838] dark:via-[#060e22] dark:to-[#0d214a] border border-blue-200 dark:border-[#00d2ff]/30 rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-3">
+      <div className="bg-white dark:bg-[#060e22] border border-slate-200 dark:border-[#00d2ff]/30 rounded-2xl p-4 shadow-sm space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <Megaphone className="w-5 h-5 text-blue-600 dark:text-[#00d2ff]" />
               <h4 className="font-black text-sm sm:text-base text-slate-900 dark:text-white">
-                استوديو الإعلانات الممولة والفيديو (بتعليق صوتي يمني) والصور التسويقية
+                استوديو فيديوهات الشرح والحملات الممولة والصور الإعلانية
               </h4>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-[#f59e0b]/20 text-amber-800 dark:text-[#fbbf24] border border-amber-300 dark:border-[#f59e0b]/40">
-                فيديوهات + تعليق صوتي يمني + صور HD
-              </span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              أنتِج الفيديو التعريفي الكامل للمنصة وفيديوهات إعلانية متنوعة بتعليق صوتي يمني، مع بوسترات وصور بجميع المقاسات ونصوص حملات ممولة جاهزة للنشر على فيسبوك وإنستغرام وتيك توك وواتساب.
+              فيديو تعريفي كامل يشرح جميع خدمات المختبرات والمعامل الذكيه في اليمن، وفيديوهات مستقلة لكل مختبر ومعمل مع تعليق صوتي يمني ونصوص حملات ممولة جاهزة للنشر.
             </p>
           </div>
         </div>
@@ -480,36 +745,36 @@ export const OwnerServicesMarketingTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setStudioSection('video_studio')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-2 border transition ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-2 border transition whitespace-nowrap ${
               studioSection === 'video_studio'
-                ? 'bg-gradient-to-r from-[#0055ea] to-[#0088ff] text-white border-[#0088ff] shadow-md'
-                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+                ? 'bg-[#0055ea] text-white border-[#0055ea] shadow-sm'
+                : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
             }`}
           >
             <Film className="w-4 h-4" />
-            <span>استوديو الفيديو والتعليق الصوتي اليمني ({PROMO_VIDEO_CAMPAIGNS.length} + 14 خدمة)</span>
+            <span>فيديوهات المختبرات والمعامل ({PROMO_VIDEO_CAMPAIGNS.length + PLATFORM_SERVICES.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setStudioSection('posters')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-2 border transition ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-2 border transition whitespace-nowrap ${
               studioSection === 'posters'
-                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-600 shadow-md'
-                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
             }`}
           >
             <ImageIcon className="w-4 h-4" />
-            <span>الصور والبوسترات الإعلانية ({PLATFORM_SERVICES.length} خدمة)</span>
+            <span>الصور والبوسترات الإعلانية ({PLATFORM_SERVICES.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setStudioSection('sponsored_ads')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-2 border transition ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-2 border transition whitespace-nowrap ${
               studioSection === 'sponsored_ads'
-                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 border-amber-500 shadow-md'
-                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+                ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-sm'
+                : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
             }`}
           >
             <Target className="w-4 h-4" />
@@ -522,99 +787,95 @@ export const OwnerServicesMarketingTab: React.FC = () => {
           SECTION 1: VIDEO & YEMENI VOICEOVER STUDIO
          ========================================================= */}
       {studioSection === 'video_studio' && (
-        <div className="space-y-4">
-          {/* Campaign Preset Selector Grid */}
-          <div className="bg-white dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Film className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />
-                <h5 className="font-black text-xs sm:text-sm text-slate-900 dark:text-white">
-                  1. اختر نوع الفيديو الترويجي (الفيديو الكامل أو الفيديوهات المتنوعة):
+        <div className="space-y-5">
+          {/* HERO FEATURED CARD: Full Explainer Video for All Smart Labs & Workshops */}
+          <div className="bg-gradient-to-l from-[#061433] via-[#0a1f4d] to-[#081739] border border-[#00d2ff]/40 rounded-2xl p-4 sm:p-5 text-white shadow-md">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+              <div className="lg:col-span-7 space-y-2.5">
+                <div className="text-xs text-amber-300 font-bold">
+                  الفيديو التعريفي الشامل · 7 مشاهد · يغطي جميع المختبرات والخدمات الـ 14
+                </div>
+                <h5 className="font-black text-base sm:text-lg leading-snug">
+                  {fullPlatformCampaign.title}
                 </h5>
-              </div>
-              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-                كل فيديو قابل للتعديل والتصدير مع صوت يمني
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {PROMO_VIDEO_CAMPAIGNS.map((camp) => {
-                const isSelected = !useCustomServiceVideo && selectedCampaignId === camp.id;
-                return (
+                <p className="text-xs text-slate-200 leading-relaxed">
+                  فيديو إعلاني متكامل يشرح للمهندسين وطلاب الجامعات في اليمن جميع مختبرات المنصة: محاكي الدوائر SPICE، لوحة التجارب، أجهزة القياس FLUKE، مصنع المهندس الذكي 3D، محاكي الروبوت، تحكم PID، الذراع الروبوتية، PLC، النيوماتيك، Arduino UNO، الخريطة الأكاديمية، المكتبة، والمشرف الذكي AI.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
                   <button
-                    key={camp.id}
                     type="button"
-                    onClick={() => {
-                      setUseCustomServiceVideo(false);
-                      setSelectedCampaignId(camp.id);
-                    }}
-                    className={`p-3 rounded-xl border text-right transition flex flex-col justify-between gap-1.5 ${
-                      isSelected
-                        ? 'bg-blue-50 dark:bg-[#0a1d47] border-blue-500 dark:border-[#00d2ff] ring-2 ring-blue-500/20'
-                        : 'bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-800 hover:border-blue-300'
-                    }`}
+                    onClick={() =>
+                      selectCampaignAndAct({ type: 'flagship', campaignId: 'full_platform_tour' }, 'play')
+                    }
+                    className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#040915] text-xs font-black flex items-center gap-1.5 transition"
                   >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
-                        {camp.categoryLabel}
-                      </span>
-                      <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                        {camp.scenes.length} مشاهد • {camp.recommendedAspect}
-                      </span>
-                    </div>
-                    <div className="font-black text-xs text-slate-900 dark:text-white leading-snug">
-                      {camp.title}
-                    </div>
-                    <div className="text-[10px] text-slate-600 dark:text-slate-400 line-clamp-2">
-                      {camp.subtitle}
-                    </div>
+                    <Play className="w-3.5 h-3.5" />
+                    <span>تشغيل فيديو الشرح الكامل الآن</span>
                   </button>
-                );
-              })}
-            </div>
 
-            {/* Or generate a custom video for ANY of the 14 individual services */}
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 shrink-0">
-                أو أنشئ فيديو إعلاني مخصص لأي خدمة من الـ 14 خدمة:
-              </span>
-              <select
-                value={customServiceIdForVideo}
-                onChange={(e) => {
-                  setCustomServiceIdForVideo(e.target.value);
-                  setUseCustomServiceVideo(true);
-                }}
-                className="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
+                  <button
+                    type="button"
+                    onClick={() => handleExportVideo(fullPlatformCampaign)}
+                    disabled={isExportingVideo || isBatchExporting}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 transition disabled:opacity-60"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>تصدير وتحميل الفيديو الكامل</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopyText(
+                        'hero_full_ad',
+                        `${fullPlatformCampaign.sponsoredHook}\n\n${fullPlatformCampaign.sponsoredBody}\n\n${fullPlatformCampaign.hashtags}`
+                      )
+                    }
+                    className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold flex items-center gap-1.5 transition"
+                  >
+                    {copiedKey === 'hero_full_ad' ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    <span>{copiedKey === 'hero_full_ad' ? 'تم النسخ!' : 'نسخ نص الحملة'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div
+                onClick={() =>
+                  selectCampaignAndAct({ type: 'flagship', campaignId: 'full_platform_tour' }, 'play')
+                }
+                className="lg:col-span-5 relative rounded-xl overflow-hidden border border-[#00d2ff]/40 cursor-pointer group"
               >
-                {PLATFORM_SERVICES.map((svc, idx) => (
-                  <option key={svc.id} value={svc.id}>
-                    #{idx + 1} — {svc.title} ({svc.badge})
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => setUseCustomServiceVideo(true)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-black transition shrink-0 ${
-                  useCustomServiceVideo
-                    ? 'bg-emerald-600 text-white shadow'
-                    : 'bg-blue-600 hover:bg-blue-500 text-white'
-                }`}
-              >
-                تفعيل فيديو الخدمة
-              </button>
+                <CampaignVideoThumb campaign={fullPlatformCampaign} logoImg={logoImgState} />
+                <div className="absolute inset-0 bg-black/25 group-hover:bg-black/10 transition flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-full bg-amber-500 text-[#040915] flex items-center justify-center shadow-lg group-hover:scale-105 transition">
+                    <Play className="w-5 h-5 fill-current" />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Main 2-Column Video Workspace: Left = Live Canvas Video Player & Export | Right = Yemeni Voiceover & Script */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          {/* ACTIVE VIDEO PLAYER & YEMENI VOICEOVER STUDIO */}
+          <div
+            ref={videoStageRef}
+            className="grid grid-cols-1 xl:grid-cols-12 gap-4 scroll-mt-4"
+          >
             {/* Video Preview + Format + Exporter */}
-            <div className="xl:col-span-6 bg-white dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3.5 shadow-xs">
+            <div className="xl:col-span-6 bg-white dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h5 className="font-black text-xs sm:text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <Play className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />
-                  <span>2. معاينة الفيديو الحيّة والتصدير:</span>
-                </h5>
+                <div className="min-w-0">
+                  <h5 className="font-black text-xs sm:text-sm text-slate-900 dark:text-white flex items-center gap-1.5 truncate">
+                    <Video className="w-4 h-4 text-blue-600 dark:text-[#00d2ff] shrink-0" />
+                    <span className="truncate">{activeCampaign.title}</span>
+                  </h5>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                    {activeCampaign.categoryLabel} · {activeCampaign.scenes.length} مشاهد · المدة {effectiveTotalDuration.toFixed(0)} ثانية
+                  </div>
+                </div>
 
                 {/* Aspect Ratio Buttons */}
                 <div className="flex items-center gap-1">
@@ -670,7 +931,6 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                   }`}
                 />
 
-                {/* Hidden synchronized audio element */}
                 {voiceAudioUrl && (
                   <audio ref={voiceAudioElRef} src={voiceAudioUrl} preload="auto" className="hidden" />
                 )}
@@ -686,7 +946,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                       className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black flex items-center gap-1.5 shadow transition"
                     >
                       {isPlayingPreview ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                      <span>{isPlayingPreview ? 'إيقاف مؤقت' : 'تشغيل المعاينة بالصوت'}</span>
+                      <span>{isPlayingPreview ? 'إيقاف مؤقت' : 'تشغيل الفيديو الآن'}</span>
                     </button>
 
                     <button
@@ -699,7 +959,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                     </button>
                   </div>
 
-                  <div className="text-[11px] font-mono text-slate-600 dark:text-slate-300 flex items-center gap-2">
+                  <div className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300 flex items-center gap-2">
                     <span>
                       المشهد {activeSceneInfo.sceneIndex + 1}/{activeCampaign.scenes.length}
                     </span>
@@ -709,7 +969,6 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Interactive Timeline Slider */}
                 <input
                   type="range"
                   min={0}
@@ -724,32 +983,45 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                   className="w-full accent-blue-600 cursor-pointer"
                 />
 
-                {/* Scene Quick Jump Chips */}
-                <div className="flex flex-wrap gap-1 pt-1">
-                  {activeCampaign.scenes.map((sc, idx) => {
-                    const baseTotal = getCampaignBaseDuration(activeCampaign);
-                    let startSum = 0;
-                    for (let i = 0; i < idx; i++) startSum += activeCampaign.scenes[i].durationSec;
-                    const targetTime = (startSum / baseTotal) * effectiveTotalDuration + 0.05;
-                    const active = activeSceneInfo.sceneIndex === idx;
-                    return (
-                      <button
-                        key={sc.id}
-                        type="button"
-                        onClick={() => {
-                          setIsPlayingPreview(false);
-                          setPreviewElapsed(targetTime);
-                        }}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition ${
-                          active
-                            ? 'bg-amber-500 text-slate-950 border-amber-500'
-                            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                        }`}
-                      >
-                        {sc.badge}
-                      </button>
-                    );
-                  })}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div className="flex flex-wrap gap-1">
+                    {activeCampaign.scenes.map((sc, idx) => {
+                      const baseTotal = getCampaignBaseDuration(activeCampaign);
+                      let startSum = 0;
+                      for (let i = 0; i < idx; i++) startSum += activeCampaign.scenes[i].durationSec;
+                      const targetTime = (startSum / baseTotal) * effectiveTotalDuration + 0.05;
+                      const active = activeSceneInfo.sceneIndex === idx;
+                      return (
+                        <button
+                          key={sc.id}
+                          type="button"
+                          onClick={() => {
+                            setIsPlayingPreview(false);
+                            setPreviewElapsed(targetTime);
+                          }}
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition ${
+                            active
+                              ? 'bg-amber-500 text-slate-950 border-amber-500'
+                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          {sc.badge}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {!voiceAudioUrl && (
+                    <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={enableInstantBrowserVoice}
+                        onChange={(e) => setEnableInstantBrowserVoice(e.target.checked)}
+                        className="rounded accent-blue-600"
+                      />
+                      <span>نطق الشرح تلقائياً أثناء المعاينة</span>
+                    </label>
+                  )}
                 </div>
               </div>
 
@@ -767,17 +1039,17 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                     <span>إضافة خلفية موسيقية تقنية هادئة للفيديو</span>
                   </label>
 
-                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                    {voiceAudioUrl ? '✅ مسار الصوت اليمني مرفق' : 'ℹ️ بدون تعليق صوتي بعد (سيتم التصدير بالموسيقى)'}
+                  <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400">
+                    {voiceAudioUrl ? 'مسار التعليق الصوتي مرفق' : 'تصدير بالمشاهد والموسيقى (أو أرفق الصوت اليمني)'}
                   </span>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={handleExportVideo}
-                    disabled={isExportingVideo}
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition disabled:opacity-60"
+                    onClick={() => handleExportVideo()}
+                    disabled={isExportingVideo || isBatchExporting}
+                    className="flex-1 min-w-[180px] py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-2 shadow-sm transition disabled:opacity-60"
                   >
                     {isExportingVideo ? (
                       <>
@@ -786,13 +1058,24 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                       </>
                     ) : (
                       <>
-                        <Download className="w-4 h-4 text-[#fbbf24]" />
-                        <span>تصدير وتحميل الفيديو النهائي ({videoAspect})</span>
+                        <Download className="w-4 h-4" />
+                        <span>تصدير وتحميل هذا الفيديو ({videoAspect})</span>
                       </>
                     )}
                   </button>
 
-                  {isExportingVideo && (
+                  <button
+                    type="button"
+                    onClick={handleExportFlagshipPack}
+                    disabled={isExportingVideo || isBatchExporting}
+                    className="px-3.5 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition disabled:opacity-60"
+                    title="تصدير وتحميل الفيديوهات الخمسة الرئيسية للحملات دفعة واحدة"
+                  >
+                    <PackageCheck className="w-4 h-4 text-amber-400" />
+                    <span>{isBatchExporting ? 'جاري التصدير...' : 'حزمة الـ 5 فيديوهات'}</span>
+                  </button>
+
+                  {(isExportingVideo || isBatchExporting) && (
                     <button
                       type="button"
                       onClick={() => exportAbortRef.current?.abort()}
@@ -805,10 +1088,10 @@ export const OwnerServicesMarketingTab: React.FC = () => {
 
                 {exportStatusMsg && (
                   <div className="space-y-1">
-                    <div className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                    <div className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
                       {exportStatusMsg}
                     </div>
-                    {isExportingVideo && (
+                    {(isExportingVideo || isBatchExporting) && (
                       <div className="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                         <div
                           className="h-full bg-emerald-500 transition-all duration-200"
@@ -830,7 +1113,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                   <div className="pt-2 space-y-2 border-t border-emerald-200 dark:border-emerald-800/40">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-black text-emerald-800 dark:text-emerald-300">
-                        🎬 معاينة ملف الفيديو النهائي المُصدّر:
+                        معاينة ملف الفيديو النهائي المُصدّر:
                       </span>
                       <a
                         href={exportedVideoUrl}
@@ -854,15 +1137,12 @@ export const OwnerServicesMarketingTab: React.FC = () => {
             {/* Yemeni Voiceover Generator + Sponsored Ad Copy */}
             <div className="xl:col-span-6 space-y-4">
               {/* Voiceover Studio Card */}
-              <div className="bg-white dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3 shadow-xs">
+              <div className="bg-white dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <h5 className="font-black text-xs sm:text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
                     <Mic className="w-4 h-4 text-amber-500" />
-                    <span>3. التعليق الصوتي اليمني الأصيل (AI + تسجيل مباشر):</span>
+                    <span>التعليق الصوتي اليمني للفيديو (AI + تسجيل مباشر + رفع ملف):</span>
                   </h5>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
-                    لهجة يمنية احترافية
-                  </span>
                 </div>
 
                 {/* Yemeni Persona Selection */}
@@ -888,7 +1168,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                      نص التعليق الصوتي باللهجة اليمنية (يمكنك التعديل بحرية):
+                      نص التعليق الصوتي باللهجة اليمنية (قابل للتعديل):
                     </label>
                     <button
                       type="button"
@@ -913,7 +1193,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                     type="button"
                     onClick={handleGenerateYemeniVoice}
                     disabled={isGeneratingVoice}
-                    className="flex-1 min-w-[200px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#f59e0b] to-[#d97706] hover:from-[#fbbf24] hover:to-[#b45309] text-[#040915] text-xs font-black flex items-center justify-center gap-2 shadow-md transition disabled:opacity-60"
+                    className="flex-1 min-w-[200px] py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#040915] text-xs font-black flex items-center justify-center gap-2 shadow-sm transition disabled:opacity-60"
                   >
                     {isGeneratingVoice ? (
                       <>
@@ -923,7 +1203,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                     ) : (
                       <>
                         <Sparkles className="w-4 h-4" />
-                        <span>توليد التعليق الصوتي اليمني بالذكاء الاصطناعي</span>
+                        <span>توليد تعليق صوتي يمني (AI)</span>
                       </>
                     )}
                   </button>
@@ -933,7 +1213,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                     onClick={handleToggleMicRecord}
                     className={`px-3 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition ${
                       isRecordingMic
-                        ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
+                        ? 'bg-rose-600 text-white border-rose-600'
                         : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-200'
                     }`}
                   >
@@ -943,7 +1223,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
 
                   <label className="px-3 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-200 cursor-pointer transition">
                     <Upload className="w-4 h-4" />
-                    <span>رفع صوت MP3/WAV</span>
+                    <span>رفع صوت</span>
                     <input
                       type="file"
                       accept="audio/*"
@@ -954,9 +1234,11 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                 </div>
 
                 {voiceError && (
-                  <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-500/40 text-xs text-rose-700 dark:text-rose-300 font-bold flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>{voiceError}</span>
+                  <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-500/40 text-xs text-amber-900 dark:text-amber-200 font-semibold flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                    <span>
+                      {voiceError} — يمكنك الاستمرار بتشغيل النطق التلقائي أو تسجيل صوتك مباشرة أو تصدير الفيديو بالموسيقى التقنية.
+                    </span>
                   </div>
                 )}
 
@@ -967,13 +1249,12 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                   </div>
                 )}
 
-                {/* Audio Preview & Download WAV */}
                 {voiceAudioUrl && (
                   <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-amber-300 dark:border-amber-500/40 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-black text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                      <span className="text-[11px] font-black text-amber-800 dark:text-amber-300 flex items-center gap-1.5 tabular-nums">
                         <Volume2 className="w-4 h-4" />
-                        <span>ملف التعليق الصوتي اليمني الجاهز ({voiceAudioDuration ? `${voiceAudioDuration.toFixed(1)} ثانية` : '...'}):</span>
+                        <span>ملف التعليق الصوتي ({voiceAudioDuration ? `${voiceAudioDuration.toFixed(1)} ثانية` : '...'}):</span>
                       </span>
                       <a
                         href={voiceAudioUrl}
@@ -981,7 +1262,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                         className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#040915] text-[11px] font-black flex items-center gap-1"
                       >
                         <Download className="w-3 h-3" />
-                        <span>تحميل الصوت WAV</span>
+                        <span>تحميل الصوت</span>
                       </a>
                     </div>
                     <audio src={voiceAudioUrl} controls className="w-full h-9" />
@@ -990,7 +1271,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
               </div>
 
               {/* Sponsored Post Copy for Video Campaign */}
-              <div className="bg-white dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5 shadow-xs">
+              <div className="bg-white dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="font-black text-xs text-slate-900 dark:text-white flex items-center gap-1.5">
                     <Share2 className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />
@@ -1047,6 +1328,258 @@ export const OwnerServicesMarketingTab: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* REAL 3D ROVERKIT VIDEO DEMO SHOWCASE (MP4 READY TO DOWNLOAD) */}
+          {showRealRoverMp4 && (
+            <div className="bg-white dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h5 className="font-black text-xs sm:text-sm text-slate-900 dark:text-white">
+                    مقطع عملي جاهز (MP4): استعراض مصنع المهندس الذكي 3D ومحاكي الروبوت
+                  </h5>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    فيديو عملي جاهز مباشرة بصيغة MP4 للنشر في ريلز إنستغرام وتيك توك وحالات واتساب.
+                  </p>
+                </div>
+                <a
+                  href={REAL_ROVER_DEMO_MP4}
+                  download="engaseel-smart-engineer-factory-3d.mp4"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shrink-0 transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>تحميل ملف MP4 الجاهز</span>
+                </a>
+              </div>
+              <video
+                src={REAL_ROVER_DEMO_MP4}
+                controls
+                playsInline
+                preload="metadata"
+                className="w-full max-h-72 rounded-xl border border-slate-200 dark:border-slate-800 bg-black"
+              />
+            </div>
+          )}
+
+          {/* FULL VIDEO GALLERY FOR ALL CAMPAIGNS & ALL 14 LABS/WORKSHOPS */}
+          <div className="bg-white dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h5 className="font-black text-sm text-slate-900 dark:text-white">
+                  مكتبة فيديوهات شرح خدمات المختبرات والمعامل الجاهزة للإعلانات ({PROMO_VIDEO_CAMPAIGNS.length + PLATFORM_SERVICES.length} فيديو)
+                </h5>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                  اضغط «تشغيل» لمعاينة أي فيديو بالصوت فوراً، أو «تصدير» لتحميله ونشره في حملاتك الممولة.
+                </p>
+              </div>
+
+              {/* Filter Tabs */}
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: 'all', label: 'الكل' },
+                  { id: 'flagship', label: 'الفيديوهات الشاملة (5)' },
+                  { id: 'circuits', label: 'الدوائر والقياسات (3)' },
+                  { id: 'robotics', label: 'الروبوتات 3D والأردوينو (4)' },
+                  { id: 'automation', label: 'التحكم وPLC والنيوماتيك (3)' },
+                  { id: 'academic', label: 'الأكاديمية والمكتبة AI (4)' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setVideoGalleryFilter(tab.id as VideoGalleryFilter)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition whitespace-nowrap ${
+                      videoGalleryFilter === tab.id
+                        ? 'bg-[#0055ea] text-white border-[#0055ea]'
+                        : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Flagship Campaigns Row */}
+            {showFlagshipInGallery && (
+              <div className="space-y-2.5">
+                <div className="text-xs font-black text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-800 pb-1.5">
+                  فيديوهات الحملات الرئيسية (الفيديو الشامل + 4 حملات متخصصة)
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  {PROMO_VIDEO_CAMPAIGNS.map((camp) => {
+                    const isSelected = !useCustomServiceVideo && selectedCampaignId === camp.id;
+                    const dur = Math.round(getCampaignBaseDuration(camp));
+                    return (
+                      <div
+                        key={camp.id}
+                        className={`rounded-2xl border overflow-hidden flex flex-col justify-between transition ${
+                          isSelected
+                            ? 'border-blue-500 dark:border-[#00d2ff] bg-blue-50/40 dark:bg-[#0a1d47]/60'
+                            : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60'
+                        }`}
+                      >
+                        <div>
+                          <div
+                            onClick={() =>
+                              selectCampaignAndAct({ type: 'flagship', campaignId: camp.id }, 'play')
+                            }
+                            className="relative cursor-pointer group border-b border-slate-200 dark:border-slate-800"
+                          >
+                            <CampaignVideoThumb campaign={camp} logoImg={logoImgState} />
+                            <div className="absolute inset-0 bg-black/20 group-hover:bg-black/5 transition flex items-center justify-center">
+                              <div className="w-10 h-10 rounded-full bg-amber-500 text-[#040915] flex items-center justify-center shadow-md group-hover:scale-105 transition">
+                                <Play className="w-4 h-4 fill-current" />
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="p-3 space-y-1">
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                              {camp.categoryLabel} · {camp.scenes.length} مشاهد · {dur} ثانية · {camp.recommendedAspect}
+                            </div>
+                            <h6 className="font-black text-xs text-slate-900 dark:text-white leading-snug">
+                              {camp.title}
+                            </h6>
+                            <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2">
+                              {camp.subtitle}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="px-3 pb-3 flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              selectCampaignAndAct({ type: 'flagship', campaignId: camp.id }, 'play')
+                            }
+                            className="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-black flex items-center justify-center gap-1 transition"
+                          >
+                            <Play className="w-3 h-3" />
+                            <span>تشغيل</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleExportVideo(camp)}
+                            disabled={isExportingVideo || isBatchExporting}
+                            className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black flex items-center justify-center gap-1 transition disabled:opacity-60"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>تصدير</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyText(
+                                `camp_copy_${camp.id}`,
+                                `${camp.sponsoredHook}\n\n${camp.sponsoredBody}\n\n${camp.hashtags}`
+                              )
+                            }
+                            className="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold flex items-center gap-1"
+                            title="نسخ نص الإعلان"
+                          >
+                            {copiedKey === `camp_copy_${camp.id}` ? (
+                              <Check className="w-3 h-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Individual Laboratory & Workshop Videos Grid */}
+            {filteredGalleryItems.length > 0 && (
+              <div className="space-y-2.5">
+                <div className="text-xs font-black text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-800 pb-1.5">
+                  فيديوهات خدمات المختبرات والمعامل الفردية ({filteredGalleryItems.length} خدمة)
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  {filteredGalleryItems.map(({ service, campaign }) => {
+                    const isSelected =
+                      useCustomServiceVideo && customServiceIdForVideo === service.id;
+                    const dur = Math.round(getCampaignBaseDuration(campaign));
+                    return (
+                      <div
+                        key={service.id}
+                        className={`rounded-2xl border overflow-hidden flex flex-col justify-between transition ${
+                          isSelected
+                            ? 'border-blue-500 dark:border-[#00d2ff] bg-blue-50/40 dark:bg-[#0a1d47]/60'
+                            : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60'
+                        }`}
+                      >
+                        <div>
+                          <div
+                            onClick={() =>
+                              selectCampaignAndAct({ type: 'service', serviceId: service.id }, 'play')
+                            }
+                            className="relative cursor-pointer group border-b border-slate-200 dark:border-slate-800"
+                          >
+                            <CampaignVideoThumb campaign={campaign} logoImg={logoImgState} />
+                            <div className="absolute inset-0 bg-black/20 group-hover:bg-black/5 transition flex items-center justify-center">
+                              <div className="w-10 h-10 rounded-full bg-white/95 text-[#040915] flex items-center justify-center shadow-md group-hover:scale-105 transition">
+                                <Play className="w-4 h-4 fill-current" />
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="p-3 space-y-1">
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                              {service.badge} · 3 مشاهد · {dur} ثانية
+                            </div>
+                            <h6 className="font-black text-xs text-slate-900 dark:text-white leading-snug">
+                              {service.title}
+                            </h6>
+                            <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2">
+                              {service.summary}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="px-3 pb-3 flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              selectCampaignAndAct({ type: 'service', serviceId: service.id }, 'play')
+                            }
+                            className="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-black flex items-center justify-center gap-1 transition"
+                          >
+                            <Play className="w-3 h-3" />
+                            <span>تشغيل</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleExportVideo(campaign)}
+                            disabled={isExportingVideo || isBatchExporting}
+                            className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black flex items-center justify-center gap-1 transition disabled:opacity-60"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>تصدير</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyText(`svc_copy_${service.id}`, service.socialCaption)
+                            }
+                            className="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold flex items-center gap-1"
+                            title="نسخ نص الإعلان"
+                          >
+                            {copiedKey === `svc_copy_${service.id}` ? (
+                              <Check className="w-3 h-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -1055,7 +1588,6 @@ export const OwnerServicesMarketingTab: React.FC = () => {
          ========================================================= */}
       {studioSection === 'posters' && (
         <div className="space-y-4">
-          {/* Format & Theme Selector Bar */}
           <div className="bg-white dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3 shadow-sm">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="text-xs text-slate-600 dark:text-slate-300">
@@ -1137,7 +1669,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                       : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  🌌 أزرق ملكي مضيء
+                  أزرق ملكي مضيء
                 </button>
                 <button
                   type="button"
@@ -1148,7 +1680,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                       : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  ☀️ نهاري أبيض احترافي
+                  نهاري أبيض احترافي
                 </button>
               </div>
 
@@ -1180,7 +1712,6 @@ export const OwnerServicesMarketingTab: React.FC = () => {
             </div>
           </div>
 
-          {/* Services & Posters Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {visibleServices.map((service, index) => {
               const posterSrc = postersMap[service.id];
@@ -1238,29 +1769,19 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                           setCustomServiceIdForVideo(service.id);
                           setUseCustomServiceVideo(true);
                           setStudioSection('video_studio');
+                          setPendingAutoAction('play');
                         }}
                         className="w-full py-1.5 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 text-blue-700 dark:text-[#00d2ff] border border-blue-200 dark:border-blue-800/50 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition"
                       >
                         <Film className="w-3.5 h-3.5" />
-                        <span>تحويل لفيديو بصوت يمني</span>
+                        <span>تشغيل فيديو هذه الخدمة</span>
                       </button>
                     </div>
 
                     <div className="flex-1 min-w-0 space-y-2 text-right">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
-                            #{index + 1} • {service.badge}
-                          </span>
-                          {service.isNew && (
-                            <span className="px-2 py-0.5 rounded-lg text-[10px] font-black bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/40">
-                              جديد للترويج ✨
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-[10px] font-mono text-slate-400">
-                          {service.englishTag}
-                        </span>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                        #{index + 1} · {service.badge} · {service.englishTag}
+                        {service.isNew ? ' · جديد للترويج' : ''}
                       </div>
 
                       <h5 className="font-black text-sm text-slate-900 dark:text-white leading-snug">
@@ -1271,7 +1792,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                         {service.detailedExplanation}
                       </p>
 
-                      <div className="text-[11px] font-semibold text-blue-700 dark:text-[#00d2ff] bg-blue-50 dark:bg-blue-950/30 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800/40 inline-block">
+                      <div className="text-[11px] font-semibold text-blue-700 dark:text-[#00d2ff]">
                         الفئة المستهدفة: {service.targetAudience}
                       </div>
 
@@ -1286,7 +1807,6 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Ready Social Media Post Copy Box */}
                   <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-xl p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
@@ -1373,13 +1893,9 @@ export const OwnerServicesMarketingTab: React.FC = () => {
               {/* Card 1: Meta (Facebook & Instagram) Sponsored Ad */}
               <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800/40 space-y-2.5 flex flex-col justify-between">
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-600 text-white">
-                      إعلان ممول Meta (فيسبوك / إنستغرام)
-                    </span>
-                    <span className="text-[10px] font-mono text-blue-700 dark:text-blue-300">
-                      1080×1080 أو 1200×628
-                    </span>
+                  <div className="flex items-center justify-between text-[11px] font-bold text-blue-700 dark:text-blue-300">
+                    <span>إعلان ممول Meta (فيسبوك / إنستغرام)</span>
+                    <span className="font-mono">1080×1080 / 1200×628</span>
                   </div>
                   <div className="text-xs font-black text-slate-900 dark:text-white">
                     العنوان (Headline): جرّب {selectedAdService.title} مجاناً 24 ساعة!
@@ -1416,13 +1932,9 @@ export const OwnerServicesMarketingTab: React.FC = () => {
               {/* Card 2: TikTok / Reels Short Sponsored Hook */}
               <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-700/40 space-y-2.5 flex flex-col justify-between">
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-slate-950">
-                      إعلان ريلز / تيك توك (فيديو 9:16)
-                    </span>
-                    <span className="text-[10px] font-mono text-amber-800 dark:text-amber-300">
-                      1080×1920
-                    </span>
+                  <div className="flex items-center justify-between text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                    <span>إعلان ريلز / تيك توك (فيديو 9:16)</span>
+                    <span className="font-mono">1080×1920</span>
                   </div>
                   <div className="text-xs font-black text-slate-900 dark:text-white">
                     جملة الجذب في أول 3 ثوانٍ: «يا طالب الهندسة في اليمن.. لا تضيع وقتك بدون تطبيق عملي!»
@@ -1456,11 +1968,12 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                       setCustomServiceIdForVideo(selectedAdService.id);
                       setUseCustomServiceVideo(true);
                       setStudioSection('video_studio');
+                      setPendingAutoAction('play');
                     }}
                     className="px-3 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold flex items-center gap-1"
                   >
                     <Film className="w-3.5 h-3.5 text-[#00d2ff]" />
-                    <span>توليد الفيديو</span>
+                    <span>تشغيل الفيديو</span>
                   </button>
                 </div>
               </div>
@@ -1468,21 +1981,21 @@ export const OwnerServicesMarketingTab: React.FC = () => {
               {/* Card 3: Yemen Audience Targeting Guide */}
               <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-700/40 space-y-2.5 flex flex-col justify-between">
                 <div className="space-y-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white inline-block">
+                  <div className="text-[11px] font-black text-emerald-800 dark:text-emerald-300">
                     خطة الاستهداف الذكي للحملة الممولة في اليمن
-                  </span>
+                  </div>
                   <ul className="text-[11px] text-slate-700 dark:text-slate-300 space-y-1.5 leading-relaxed">
                     <li>
-                      <strong>📍 المدن المستهدفة:</strong> صنعاء، عدن، تعز، ذمار، إب، المكلا / حضرموت، الحديدة.
+                      <strong>المدن المستهدفة:</strong> صنعاء، عدن، تعز، ذمار، إب، المكلا / حضرموت، الحديدة.
                     </li>
                     <li>
-                      <strong>🎓 العمر والشريحة:</strong> 18 – 27 سنة (طلاب كليات الهندسة والعلوم والتكنولوجيا والمعاهد التقنية).
+                      <strong>العمر والشريحة:</strong> 18 – 27 سنة (طلاب كليات الهندسة والعلوم والتكنولوجيا والمعاهد التقنية).
                     </li>
                     <li>
-                      <strong>🎯 الاهتمامات (Interests):</strong> Mechatronics engineering, Arduino, Robotics, Electrical engineering, PLC, Electronics, AutoCAD, SolidWorks.
+                      <strong>الاهتمامات (Interests):</strong> Mechatronics engineering, Arduino, Robotics, Electrical engineering, PLC, Electronics, AutoCAD, SolidWorks.
                     </li>
                     <li>
-                      <strong>💬 تحويل سريع للطلاب:</strong> استخدام التجربة المجانية 24 ساعة أولاً ثم الاشتراك عبر واتساب <span className="font-mono font-bold">785500075</span>.
+                      <strong>تحويل سريع للطلاب:</strong> استخدام التجربة المجانية 24 ساعة أولاً ثم الاشتراك عبر واتساب <span className="font-mono font-bold">785500075</span>.
                     </li>
                   </ul>
                 </div>

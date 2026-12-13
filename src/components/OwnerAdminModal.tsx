@@ -40,9 +40,9 @@ import {
   Activity,
   CheckCircle2,
   LogOut,
-  Megaphone,
   Sun,
-  Moon
+  Moon,
+  Film
 } from 'lucide-react';
 import { StudentUser, Experiment, AcademicYear, LabCategory, AccessRequest, ActivationCodeRecord } from '../types/mechatronics';
 import { authStorage, DEFAULT_OWNER_PASSWORD, MASTER_OWNER_PASSWORDS } from '../services/authStorage';
@@ -478,6 +478,20 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setActiveTab('services_marketing')}
+              className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 text-xs font-black shadow-sm whitespace-nowrap ${
+                activeTab === 'services_marketing'
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40'
+              }`}
+              title="فتح استوديو فيديوهات الشرح والحملات الممولة لمواقع التواصل الاجتماعي"
+            >
+              <Film className="w-3.5 h-3.5" />
+              <span>فيديوهات الشرح والإعلانات</span>
+            </button>
+
             {onBrowseSite && (
               <button
                 type="button"
@@ -597,6 +611,18 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
           </button>
 
           <button
+            onClick={() => setActiveTab('services_marketing')}
+            className={`py-3 px-3.5 font-bold border-b-2 transition flex items-center gap-1.5 ${
+              activeTab === 'services_marketing'
+                ? 'border-amber-500 text-amber-700 dark:text-amber-300 bg-white dark:bg-slate-900/40'
+                : 'border-transparent text-amber-700 dark:text-amber-400/90 hover:text-amber-900 dark:hover:text-amber-300'
+            }`}
+          >
+            <Film className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <span>فيديوهات الشرح والإعلانات الممولة</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('requests')}
             className={`py-3 px-3.5 font-bold border-b-2 transition flex items-center gap-1.5 ${
               activeTab === 'requests'
@@ -672,18 +698,6 @@ export const OwnerAdminModal: React.FC<OwnerAdminModalProps> = ({
           >
             <PlusCircle className="w-4 h-4" />
             <span>إضافة درس وأدوات للمعمل</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('services_marketing')}
-            className={`py-3 px-3.5 font-bold border-b-2 transition flex items-center gap-1.5 ${
-              activeTab === 'services_marketing'
-                ? 'border-blue-600 dark:border-[#00d2ff] text-blue-700 dark:text-[#00d2ff] bg-white dark:bg-slate-900/40'
-                : 'border-transparent text-blue-700 dark:text-[#00d2ff]/90 hover:text-blue-900 dark:hover:text-[#00d2ff]'
-            }`}
-          >
-            <Megaphone className="w-4 h-4 text-blue-600 dark:text-[#00d2ff]" />
-            <span>استوديو الفيديو والإعلانات الممولة والصور</span>
           </button>
 
           <button
