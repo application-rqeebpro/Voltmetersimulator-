@@ -472,6 +472,13 @@ export async function exportPromoVideoWithAudio(options: {
     await audioCtx.resume();
   }
   const dest = audioCtx.createMediaStreamDestination();
+  const masterCompressor = audioCtx.createDynamicsCompressor();
+  masterCompressor.threshold.setValueAtTime(-16, audioCtx.currentTime);
+  masterCompressor.knee.setValueAtTime(18, audioCtx.currentTime);
+  masterCompressor.ratio.setValueAtTime(4, audioCtx.currentTime);
+  masterCompressor.attack.setValueAtTime(0.004, audioCtx.currentTime);
+  masterCompressor.release.setValueAtTime(0.2, audioCtx.currentTime);
+  masterCompressor.connect(dest);
 
   let totalDurationSec = getCampaignBaseDuration(campaign);
   let audioBuffer: AudioBuffer | null = null;
@@ -488,18 +495,18 @@ export async function exportPromoVideoWithAudio(options: {
     const srcNode = audioCtx.createBufferSource();
     srcNode.buffer = audioBuffer;
     const voiceGain = audioCtx.createGain();
-    voiceGain.gain.value = 1.0;
+    voiceGain.gain.value = 1.25;
     srcNode.connect(voiceGain);
-    voiceGain.connect(dest);
+    voiceGain.connect(masterCompressor);
     srcNode.start(audioCtx.currentTime + 0.1);
   }
 
   if (includeAmbientMusic) {
     scheduleSoftAmbientBed(
       audioCtx,
-      dest,
+      masterCompressor,
       totalDurationSec,
-      audioBuffer ? 0.08 : 0.22
+      audioBuffer ? 0.04 : 0.18
     );
   } else if (!audioBuffer) {
     // Attach silent oscillator so MediaRecorder audio track stays valid
@@ -507,7 +514,7 @@ export async function exportPromoVideoWithAudio(options: {
     const silentGain = audioCtx.createGain();
     silentGain.gain.value = 0.0001;
     silentOsc.connect(silentGain);
-    silentGain.connect(dest);
+    silentGain.connect(masterCompressor);
     silentOsc.start();
     silentOsc.stop(audioCtx.currentTime + totalDurationSec + 0.2);
   }
@@ -531,7 +538,7 @@ export async function exportPromoVideoWithAudio(options: {
   const recorder = new MediaRecorder(combinedStream, {
     mimeType: chosenMime,
     videoBitsPerSecond: 3_500_000,
-    audioBitsPerSecond: 128_000,
+    audioBitsPerSecond: 192_000,
   });
 
   const chunks: BlobPart[] = [];

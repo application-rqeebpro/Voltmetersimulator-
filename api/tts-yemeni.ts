@@ -28,6 +28,58 @@ function parseBody(req: any): Record<string, any> {
   return typeof req.body === 'object' ? req.body : {};
 }
 
+/**
+ * Normalizes mixed URLs, technical Latin acronyms, and phone numbers into
+ * smooth, natural Arabic phonetic phrasing so the TTS voice never stumbles
+ * or breaks letters mid-sentence.
+ */
+function sanitizeTextForArabicTts(raw: string): string {
+  let text = raw.trim();
+
+  const replacements: Array<[RegExp, string]> = [
+    [/https?:\/\/(www\.)?engaseel-lab\.online\/?/gi, 'مَوقِع إنجاسيل لاب دُوت أُونْلايْن'],
+    [/engaseel-lab\.online/gi, 'إنجاسيل لاب دُوت أُونْلايْن'],
+    [/\+967[\s-]?785500075/g, 'سَبْعَة ثَمانْيَة خَمْسَة خَمْسَة، ثَلاثَة أَصْفار، سَبْعَة خَمْسَة'],
+    [/785500075/g, 'سَبْعَة ثَمانْيَة خَمْسَة خَمْسَة، ثَلاثَة أَصْفار، سَبْعَة خَمْسَة'],
+    [/\b3D\b/gi, 'ثُلاثِي الأَبْعاد'],
+    [/\b6-DOF\b/gi, 'ذاتِ السِّتَّة مَحاوِر'],
+    [/\bHC-SR04\b/gi, 'حَسّاسِ المَسافَة فَوقِ الصَّوْتِي'],
+    [/\bL298N\b/gi, 'مُشَغِّلِ المُحَرِّكات'],
+    [/\bArduino\s*UNO\b/gi, 'أَرْدُوينو أُونُو'],
+    [/\bArduino\b/gi, 'أَرْدُوينو'],
+    [/\bRoverKit\b/gi, 'رُوفَر كِت'],
+    [/\bBreadboard\b/gi, 'لَوْحَةِ التَّجارِبِ بْرِيدْ بُورْد'],
+    [/\bFLUKE\b/gi, 'فْلُوك'],
+    [/\bSPICE\b/gi, 'سْبايْس'],
+    [/\bLadder\s*Logic\b/gi, 'مُخَطَّطِ السُّلَّمِ الصِّناعِي'],
+    [/\bOscilloscope\b/gi, 'راسِمِ الإِشارَة'],
+    [/\bOp-?Amp\b/gi, 'مُضَخِّمِ العَمَلِيّات'],
+    [/\bZiegler-?Nichols\b/gi, 'زِيغْلَر نِيكُولْز'],
+    [/\bStep\s*Response\b/gi, 'الاِسْتِجابَةِ الزَّمَنِيَّة'],
+    [/\bOvershoot\b/gi, 'التَّجاوُز'],
+    [/\bSerial\s*Monitor\b/gi, 'شاشَةِ البَياناتِ التَّسَلْسُلِيَّة'],
+    [/\bShort\s*Circuit\b/gi, 'القَصْرِ الكَهْرَبائِي'],
+    [/\bPLC\b/gi, 'بِي إِلْ سِي'],
+    [/\bPID\b/gi, 'بِي آي دِي'],
+    [/\bPWM\b/gi, 'بِي دَبْلْيُو إِم'],
+    [/\bPDF\b/gi, 'بِي دِي إِف'],
+    [/\bAI\b/g, 'الذَّكاءِ الاِصْطِناعِي'],
+    [/\bDH\b/g, 'دِي إِتْش'],
+    [/\bDC\b/g, 'التَّيّارِ المُسْتَمِرّ'],
+    [/\bAC\b/g, 'التَّيّارِ المُتَرَدِّد'],
+    [/\bTTS\b/gi, 'التَّعْلِيقِ الصَّوْتِي'],
+    [/\.cwz\b/gi, 'سِي دَبْلْيُو زِد'],
+    [/\bMP4\b/gi, 'فِيدْيُو'],
+    [/\s+/g, ' '],
+  ];
+
+  for (const [pattern, target] of replacements) {
+    text = text.replace(pattern, target);
+  }
+
+  return text.trim();
+}
+
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -43,32 +95,35 @@ export default async function handler(req: any, res: any) {
   }
 
   const { text, voiceName, voiceStyle, dialectPreset } = parseBody(req);
-  const cleanText = typeof text === 'string' ? text.trim() : '';
+  const rawText = typeof text === 'string' ? text.trim() : '';
 
-  if (!cleanText) {
+  if (!rawText) {
     return res.status(400).json({ error: 'يرجى كتابة نص التعليق الصوتي أولاً.' });
   }
 
-  if (cleanText.length > 3500) {
+  if (rawText.length > 3500) {
     return res.status(400).json({ error: 'النص طويل جداً؛ يرجى اختصاره لأقل من 3500 حرف.' });
   }
 
   if (!ttsAi) {
     return res.status(503).json({
       missingKey: true,
-      error: 'مفتاح GEMINI_API_KEY غير مفعّل في إعدادات الخادم (Settings > Secrets). يرجى إضافته لتوليد التعليق الصوتي اليمني بالذكاء الاصطناعي، أو استخدام خيار رفع/تسجيل صوتك المباشر.',
+      error: 'مفتاح GEMINI_API_KEY غير مفعّل في إعدادات الخادم (Settings > Secrets). يرجى إضافته لتوليد التعليق الصوتي اليمني بالذكاء الاصطناعي.',
     });
   }
 
+  const cleanText = sanitizeTextForArabicTts(rawText);
   const safeVoice = ALLOWED_VOICES.has(voiceName) ? voiceName : 'Fenrir';
 
   const presetStyles: Record<string, string> = {
     yemeni_energetic:
-      'Authentic Yemeni Arabic male commercial voiceover narrator (natural Sanaani/Yemeni Arabic accent and cadence), enthusiastic, warm, persuasive tech-promo delivery for university engineering students in Yemen, crisp clear pronunciation with energetic pacing.',
+      "Authentic Yemeni Arabic (natural Sana'ani Yemeni accent) enthusiastic male commercial voiceover narrator. Exciting, charismatic, warm, persuasive promo energy for Yemeni university engineering students. Crystal-clear, crisp articulation of every Arabic letter and vowel with steady confident studio broadcast delivery and natural breathing pauses—never rushed or slurred.",
+    yemeni_broadcast_charon:
+      "Authoritative, resonant Yemeni Arabic (natural Sana'ani/Yemeni accent) senior television promo narrator. Deep, commanding, enthusiastic yet super clear voiceover tone with crisp studio diction on every Arabic syllable, natural pauses at commas, and inspiring energy.",
     yemeni_youth_reels:
-      'Young Yemeni Arabic content creator voice (natural Yemeni accent), fast-paced, exciting social-media Reels and TikTok hook tone, friendly and engaging.',
+      "Upbeat young Yemeni Arabic tech creator voice (authentic Yemeni dialect). High-energy, motivating, friendly social media Reels and TikTok commercial hook tone, speaking cleanly and clearly with zero mumbled or broken syllables.",
     yemeni_academic_female:
-      'Articulate Yemeni Arabic female presenter voice (natural Yemeni Arabic tone), confident, reassuring, clear academic narration suitable for educational engineering demos.',
+      "Articulate, confident Yemeni Arabic female presenter (natural Yemeni Arabic dialect). Enthusiastic, warm, inspiring educational promo voiceover with crystal-clear pronunciation of every Arabic letter and natural cadence.",
   };
 
   const finalStyle =
@@ -90,6 +145,7 @@ export default async function handler(req: any, res: any) {
               {
                 text: cleanText,
                 speechMetadata: {
+                  speaker: 'YemeniNarrator',
                   style: finalStyle,
                 },
               },
@@ -117,6 +173,7 @@ export default async function handler(req: any, res: any) {
           mimeType: audioPart?.inlineData?.mimeType || 'audio/wav',
           voiceName: safeVoice,
           modelUsed: modelName,
+          normalizedText: cleanText,
         });
       }
     } catch (err: any) {

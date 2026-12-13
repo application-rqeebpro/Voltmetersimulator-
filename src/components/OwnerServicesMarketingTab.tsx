@@ -131,7 +131,6 @@ export const OwnerServicesMarketingTab: React.FC = () => {
   const [customServiceIdForVideo, setCustomServiceIdForVideo] = useState<string>(PLATFORM_SERVICES[0].id);
   const [useCustomServiceVideo, setUseCustomServiceVideo] = useState<boolean>(false);
   const [videoGalleryFilter, setVideoGalleryFilter] = useState<VideoGalleryFilter>('all');
-  const [pendingAutoAction, setPendingAutoAction] = useState<'play' | 'export' | null>(null);
 
   const activeCampaign: PromoVideoCampaign = useMemo(() => {
     if (useCustomServiceVideo) {
@@ -148,9 +147,10 @@ export const OwnerServicesMarketingTab: React.FC = () => {
   const [voicePersonaId, setVoicePersonaId] = useState<YemeniVoicePersona['id']>('yemeni_energetic');
   const [editableScript, setEditableScript] = useState<string>(activeCampaign.yemeniVoiceoverScript);
   const [includeAmbientMusic, setIncludeAmbientMusic] = useState<boolean>(true);
-  const [enableInstantBrowserVoice, setEnableInstantBrowserVoice] = useState<boolean>(true);
+  const [autoGenerateYemeniVoice, setAutoGenerateYemeniVoice] = useState<boolean>(true);
 
-  // Generated or Uploaded Voiceover State
+  // Generated or Uploaded Voiceover State + in-memory cache per (persona + script)
+  const voiceCacheRef = useRef<Map<string, { url: string; duration: number }>>(new Map());
   const [voiceAudioUrl, setVoiceAudioUrl] = useState<string | null>(null);
   const [voiceAudioDuration, setVoiceAudioDuration] = useState<number | null>(null);
   const [isGeneratingVoice, setIsGeneratingVoice] = useState<boolean>(false);
@@ -207,62 +207,49 @@ export const OwnerServicesMarketingTab: React.FC = () => {
     });
   }, []);
 
-  // Stop browser speech synthesis helper
-  const stopBrowserSpeech = useCallback(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
-      }
-    }
+  // Probe WAV audio duration cleanly
+  const probeAudioDuration = useCallback((url: string, fallbackChars = 200): Promise<number> => {
+    return new Promise((resolve) => {
+      const probe = new Audio(url);
+      let settled = false;
+      const done = (dur: number) => {
+        if (settled) return;
+        settled = true;
+        resolve(dur);
+      };
+      probe.onloadedmetadata = () => {
+        if (probe.duration && isFinite(probe.duration) && probe.duration > 0.5) {
+          done(probe.duration);
+        } else {
+          done(Math.max(8, Math.round(fallbackChars / 14)));
+        }
+      };
+      probe.onerror = () => done(Math.max(8, Math.round(fallbackChars / 14)));
+      setTimeout(() => done(Math.max(8, Math.round(fallbackChars / 14))), 2500);
+    });
   }, []);
 
-  // Speak Arabic script during live preview when no studio WAV is attached yet
-  const speakPreviewScript = useCallback(
-    (scriptText: string) => {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(scriptText);
-        const voices = window.speechSynthesis.getVoices();
-        const arVoice =
-          voices.find((v) => v.lang.toLowerCase().startsWith('ar-ye')) ||
-          voices.find((v) => v.lang.toLowerCase().startsWith('ar-sa')) ||
-          voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
-        if (arVoice) utter.voice = arVoice;
-        utter.lang = arVoice?.lang || 'ar-SA';
-        utter.rate = 1.02;
-        utter.pitch = 1.0;
-        window.speechSynthesis.speak(utter);
-      } catch {
-        // ignore speech synthesis restrictions
-      }
-    },
-    []
-  );
-
-  // Clean up speech on unmount
+  // Sync script & recommended aspect when switching campaigns (preserving cached voice if generated)
   useEffect(() => {
-    return () => {
-      stopBrowserSpeech();
-    };
-  }, [stopBrowserSpeech]);
-
-  // Sync script & recommended aspect when switching campaigns
-  useEffect(() => {
-    stopBrowserSpeech();
     setEditableScript(activeCampaign.yemeniVoiceoverScript);
     setVideoAspect(activeCampaign.recommendedAspect);
     setIsPlayingPreview(false);
     setPreviewElapsed(0);
-    setVoiceAudioUrl(null);
-    setVoiceAudioDuration(null);
     setVoiceError(null);
     setVoiceSuccessMsg(null);
     setExportedVideoUrl(null);
     setExportError(null);
-  }, [activeCampaign.id, activeCampaign.recommendedAspect, activeCampaign.yemeniVoiceoverScript, stopBrowserSpeech]);
+
+    const cacheKey = `${voicePersonaId}::${activeCampaign.yemeniVoiceoverScript.trim()}`;
+    const cached = voiceCacheRef.current.get(cacheKey);
+    if (cached) {
+      setVoiceAudioUrl(cached.url);
+      setVoiceAudioDuration(cached.duration);
+    } else {
+      setVoiceAudioUrl(null);
+      setVoiceAudioDuration(null);
+    }
+  }, [activeCampaign.id, activeCampaign.recommendedAspect, activeCampaign.yemeniVoiceoverScript, voicePersonaId]);
 
   const effectiveTotalDuration =
     voiceAudioDuration && voiceAudioDuration > 2
@@ -292,10 +279,12 @@ export const OwnerServicesMarketingTab: React.FC = () => {
     );
   }, [activeCampaign, previewElapsed, effectiveTotalDuration, logoImgState, videoAspect, studioSection]);
 
-  // Real-time preview loop (with audio or instant Arabic voice fallback)
+  // Real-time preview loop synced with studio Yemeni WAV audio
   useEffect(() => {
     if (!isPlayingPreview) {
-      stopBrowserSpeech();
+      if (voiceAudioElRef.current) {
+        voiceAudioElRef.current.pause();
+      }
       return;
     }
 
@@ -305,6 +294,9 @@ export const OwnerServicesMarketingTab: React.FC = () => {
 
     if (voiceAudioElRef.current && voiceAudioUrl) {
       try {
+        if (voiceAudioElRef.current.src !== voiceAudioUrl) {
+          voiceAudioElRef.current.src = voiceAudioUrl;
+        }
         voiceAudioElRef.current.currentTime = Math.min(
           startOffset,
           Math.max(0, (voiceAudioDuration || 1) - 0.1)
@@ -313,8 +305,6 @@ export const OwnerServicesMarketingTab: React.FC = () => {
       } catch {
         // ignore audio play block
       }
-    } else if (enableInstantBrowserVoice && startOffset < 1.0) {
-      speakPreviewScript(editableScript);
     }
 
     const tick = () => {
@@ -322,7 +312,6 @@ export const OwnerServicesMarketingTab: React.FC = () => {
       if (nextTime >= effectiveTotalDuration) {
         setPreviewElapsed(0);
         setIsPlayingPreview(false);
-        stopBrowserSpeech();
         if (voiceAudioElRef.current) {
           voiceAudioElRef.current.pause();
           voiceAudioElRef.current.currentTime = 0;
@@ -336,84 +325,110 @@ export const OwnerServicesMarketingTab: React.FC = () => {
     rafId = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(rafId);
-      stopBrowserSpeech();
       if (voiceAudioElRef.current) {
         voiceAudioElRef.current.pause();
       }
     };
-  }, [
-    isPlayingPreview,
-    effectiveTotalDuration,
-    voiceAudioUrl,
-    voiceAudioDuration,
-    enableInstantBrowserVoice,
-    editableScript,
-    speakPreviewScript,
-    stopBrowserSpeech,
-  ]);
+  }, [isPlayingPreview, effectiveTotalDuration, voiceAudioUrl, voiceAudioDuration]);
 
-  const handleTogglePlayPreview = () => {
-    setIsPlayingPreview((prev) => !prev);
+  // Generate or retrieve cached Authentic Yemeni AI Voiceover via /api/tts-yemeni
+  const ensureYemeniVoiceover = useCallback(
+    async (scriptOverride?: string, updateCurrentState = true): Promise<{ url: string; duration: number } | null> => {
+      const cleanScript = (scriptOverride ?? editableScript).trim();
+      if (!cleanScript) {
+        if (updateCurrentState) setVoiceError('يرجى كتابة نص التعليق الصوتي اليمني أولاً.');
+        return null;
+      }
+
+      const persona =
+        YEMENI_VOICE_PERSONAS.find((p) => p.id === voicePersonaId) || YEMENI_VOICE_PERSONAS[0];
+      const cacheKey = `${persona.id}::${cleanScript}`;
+      const existing = voiceCacheRef.current.get(cacheKey);
+      if (existing) {
+        if (updateCurrentState) {
+          setVoiceAudioUrl(existing.url);
+          setVoiceAudioDuration(existing.duration);
+          setVoiceError(null);
+          setVoiceSuccessMsg(`التعليق الصوتي اليمني جاهز (${persona.label}).`);
+        }
+        return existing;
+      }
+
+      if (updateCurrentState) {
+        setIsGeneratingVoice(true);
+        setVoiceError(null);
+        setVoiceSuccessMsg(null);
+      }
+
+      try {
+        const res = await fetch('/api/tts-yemeni', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: cleanScript,
+            voiceName: persona.voiceName,
+            dialectPreset: persona.id,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.audioBase64) {
+          throw new Error(data?.error || 'تعذر توليد التعليق الصوتي اليمني.');
+        }
+
+        const { url } = base64ToBlobUrl(data.audioBase64, data.mimeType || 'audio/wav');
+        const duration = await probeAudioDuration(url, cleanScript.length);
+        const entry = { url, duration };
+        voiceCacheRef.current.set(cacheKey, entry);
+
+        if (updateCurrentState) {
+          setVoiceAudioUrl(url);
+          setVoiceAudioDuration(duration);
+          setVoiceSuccessMsg(
+            `تم توليد التعليق الصوتي اليمني الحماسي بنجاح (${persona.label}) — جاهز للتشغيل والتصدير!`
+          );
+        }
+        return entry;
+      } catch (err: any) {
+        if (updateCurrentState) {
+          setVoiceError(err?.message || 'حدث خطأ أثناء توليد التعليق الصوتي.');
+        }
+        return null;
+      } finally {
+        if (updateCurrentState) {
+          setIsGeneratingVoice(false);
+        }
+      }
+    },
+    [editableScript, voicePersonaId, probeAudioDuration]
+  );
+
+  const handleTogglePlayPreview = async () => {
+    if (isPlayingPreview) {
+      setIsPlayingPreview(false);
+      return;
+    }
+    if (!voiceAudioUrl && autoGenerateYemeniVoice) {
+      await ensureYemeniVoiceover(editableScript, true);
+    }
+    setIsPlayingPreview(true);
   };
 
-  const handleRestartPreview = () => {
-    stopBrowserSpeech();
+  const handleRestartPreview = async () => {
     setIsPlayingPreview(false);
     setPreviewElapsed(0);
     if (voiceAudioElRef.current) {
       voiceAudioElRef.current.pause();
       voiceAudioElRef.current.currentTime = 0;
     }
-    setTimeout(() => setIsPlayingPreview(true), 50);
+    if (!voiceAudioUrl && autoGenerateYemeniVoice) {
+      await ensureYemeniVoiceover(editableScript, true);
+    }
+    setTimeout(() => setIsPlayingPreview(true), 40);
   };
 
-  // Generate Authentic Yemeni AI Voiceover via /api/tts-yemeni
+  // Manual button trigger to regenerate Yemeni AI Voiceover
   const handleGenerateYemeniVoice = async () => {
-    const cleanScript = editableScript.trim();
-    if (!cleanScript) {
-      setVoiceError('يرجى كتابة نص التعليق الصوتي اليمني أولاً.');
-      return;
-    }
-    const persona =
-      YEMENI_VOICE_PERSONAS.find((p) => p.id === voicePersonaId) || YEMENI_VOICE_PERSONAS[0];
-
-    setIsGeneratingVoice(true);
-    setVoiceError(null);
-    setVoiceSuccessMsg(null);
-
-    try {
-      const res = await fetch('/api/tts-yemeni', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: cleanScript,
-          voiceName: persona.voiceName,
-          dialectPreset: persona.id,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data?.audioBase64) {
-        throw new Error(data?.error || 'تعذر توليد التعليق الصوتي اليمني.');
-      }
-
-      const { url } = base64ToBlobUrl(data.audioBase64, data.mimeType || 'audio/wav');
-      setVoiceAudioUrl(url);
-
-      const probe = new Audio(url);
-      probe.onloadedmetadata = () => {
-        if (probe.duration && isFinite(probe.duration)) {
-          setVoiceAudioDuration(probe.duration);
-        }
-      };
-
-      setVoiceSuccessMsg(
-        `تم توليد التعليق الصوتي اليمني بنجاح (${persona.label}) — جاهز للاستماع ودمجه مع الفيديو!`
-      );
-    } catch (err: any) {
-      setVoiceError(err?.message || 'حدث خطأ أثناء توليد التعليق الصوتي.');
-    } finally {
-      setIsGeneratingVoice(false);
-    }
+    await ensureYemeniVoiceover(editableScript, true);
   };
 
   // Upload custom audio file
@@ -469,18 +484,17 @@ export const OwnerServicesMarketingTab: React.FC = () => {
     }
   };
 
-  // Export single animated video + synced audio
+  // Export single animated video + synced authentic Yemeni voiceover
   const handleExportVideo = useCallback(
     async (overrideCampaign?: PromoVideoCampaign) => {
       if (isExportingVideo || isBatchExporting) return;
       const targetCamp = overrideCampaign || activeCampaign;
       const targetAspect = overrideCampaign ? overrideCampaign.recommendedAspect : videoAspect;
 
-      stopBrowserSpeech();
       setIsPlayingPreview(false);
       setIsExportingVideo(true);
       setExportProgress(0);
-      setExportStatusMsg(`جاري تجهيز مشاهد فيديو: ${targetCamp.title}...`);
+      setExportStatusMsg(`جاري تجهيز التعليق الصوتي اليمني لفيديو: ${targetCamp.title}...`);
       setExportError(null);
       setExportedVideoUrl(null);
 
@@ -488,10 +502,22 @@ export const OwnerServicesMarketingTab: React.FC = () => {
       exportAbortRef.current = controller;
 
       try {
+        let resolvedAudioUrl = overrideCampaign ? null : voiceAudioUrl;
+        if (!resolvedAudioUrl && autoGenerateYemeniVoice) {
+          const isSameCampaign = targetCamp.id === activeCampaign.id;
+          const generated = await ensureYemeniVoiceover(
+            isSameCampaign ? editableScript : targetCamp.yemeniVoiceoverScript,
+            isSameCampaign
+          );
+          if (generated?.url) {
+            resolvedAudioUrl = generated.url;
+          }
+        }
+
         const result: ExportVideoResult = await exportPromoVideoWithAudio({
           campaign: targetCamp,
           aspect: targetAspect,
-          audioUrl: overrideCampaign ? null : voiceAudioUrl,
+          audioUrl: resolvedAudioUrl,
           includeAmbientMusic,
           onProgress: (pct, msg) => {
             setExportProgress(pct);
@@ -504,7 +530,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
         setExportedVideoUrl(videoUrl);
         setExportedVideoExt(result.extension);
         setExportProgress(100);
-        setExportStatusMsg('تم إنشاء الفيديو الإعلاني بجودة عالية! جاهز للتحميل والنشر.');
+        setExportStatusMsg('تم إنشاء الفيديو بالتعليق الصوتي اليمني الحماسي! جاهز للتحميل والنشر.');
 
         const a = document.createElement('a');
         a.href = videoUrl;
@@ -525,15 +551,16 @@ export const OwnerServicesMarketingTab: React.FC = () => {
       activeCampaign,
       videoAspect,
       voiceAudioUrl,
+      autoGenerateYemeniVoice,
+      editableScript,
+      ensureYemeniVoiceover,
       includeAmbientMusic,
-      stopBrowserSpeech,
     ]
   );
 
-  // Batch export all 5 flagship videos sequentially
+  // Batch export all 5 flagship videos sequentially WITH authentic Yemeni voiceover
   const handleExportFlagshipPack = async () => {
     if (isExportingVideo || isBatchExporting) return;
-    stopBrowserSpeech();
     setIsPlayingPreview(false);
     setIsBatchExporting(true);
     setExportError(null);
@@ -547,13 +574,19 @@ export const OwnerServicesMarketingTab: React.FC = () => {
         if (controller.signal.aborted) break;
         const camp = PROMO_VIDEO_CAMPAIGNS[idx];
         setExportStatusMsg(
-          `جاري تصدير الفيديو ${idx + 1} من ${PROMO_VIDEO_CAMPAIGNS.length}: ${camp.title}`
+          `جاري تجهيز الصوت اليمني وتصدير الفيديو ${idx + 1} من ${PROMO_VIDEO_CAMPAIGNS.length}: ${camp.title}`
         );
+
+        let packAudioUrl: string | null = null;
+        if (autoGenerateYemeniVoice) {
+          const generated = await ensureYemeniVoiceover(camp.yemeniVoiceoverScript, false);
+          if (generated?.url) packAudioUrl = generated.url;
+        }
 
         const result = await exportPromoVideoWithAudio({
           campaign: camp,
           aspect: camp.recommendedAspect,
-          audioUrl: null,
+          audioUrl: packAudioUrl,
           includeAmbientMusic,
           onProgress: (pct) => {
             const overall = Math.round(((idx + pct / 100) / PROMO_VIDEO_CAMPAIGNS.length) * 100);
@@ -572,7 +605,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
         await new Promise((r) => setTimeout(r, 400));
       }
       setExportProgress(100);
-      setExportStatusMsg('تم تصدير حزمة الفيديوهات الإعلانية الخمسة بنجاح!');
+      setExportStatusMsg('تم تصدير حزمة الفيديوهات الإعلانية الخمسة بالصوت اليمني بنجاح!');
     } catch (err: any) {
       setExportError(err?.message || 'تم إيقاف تصدير الحزمة.');
     } finally {
@@ -581,42 +614,36 @@ export const OwnerServicesMarketingTab: React.FC = () => {
     }
   };
 
-  // Handle queued play/export after selecting a campaign or service video
-  useEffect(() => {
-    if (!pendingAutoAction) return;
-    const action = pendingAutoAction;
-    setPendingAutoAction(null);
-
-    const timer = setTimeout(() => {
-      videoStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      if (action === 'play') {
-        setPreviewElapsed(0);
-        setIsPlayingPreview(true);
-      } else if (action === 'export') {
-        void handleExportVideo();
-      }
-    }, 120);
-
-    return () => clearTimeout(timer);
-  }, [activeCampaign.id, pendingAutoAction, handleExportVideo]);
-
   const selectCampaignAndAct = (
     target: { type: 'flagship'; campaignId: string } | { type: 'service'; serviceId: string },
     action: 'play' | 'export' | 'select'
   ) => {
+    let targetCamp: PromoVideoCampaign;
     if (target.type === 'flagship') {
       setUseCustomServiceVideo(false);
       setSelectedCampaignId(target.campaignId);
+      targetCamp =
+        PROMO_VIDEO_CAMPAIGNS.find((c) => c.id === target.campaignId) || PROMO_VIDEO_CAMPAIGNS[0];
     } else {
       setCustomServiceIdForVideo(target.serviceId);
       setUseCustomServiceVideo(true);
+      const svc =
+        PLATFORM_SERVICES.find((s) => s.id === target.serviceId) || PLATFORM_SERVICES[0];
+      targetCamp = buildVideoCampaignFromService(svc);
     }
 
-    if (action === 'select') {
+    setTimeout(async () => {
       videoStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
-    setPendingAutoAction(action);
+      if (action === 'play') {
+        setPreviewElapsed(0);
+        if (autoGenerateYemeniVoice) {
+          await ensureYemeniVoiceover(targetCamp.yemeniVoiceoverScript, true);
+        }
+        setIsPlayingPreview(true);
+      } else if (action === 'export') {
+        void handleExportVideo(targetCamp);
+      }
+    }, 120);
   };
 
   const handleCopyText = (key: string, text: string) => {
@@ -931,9 +958,12 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                   }`}
                 />
 
-                {voiceAudioUrl && (
-                  <audio ref={voiceAudioElRef} src={voiceAudioUrl} preload="auto" className="hidden" />
-                )}
+                <audio
+                  ref={voiceAudioElRef}
+                  src={voiceAudioUrl || undefined}
+                  preload="auto"
+                  className="hidden"
+                />
               </div>
 
               {/* Player Controls + Scene Scrubber */}
@@ -943,16 +973,32 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleTogglePlayPreview}
-                      className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black flex items-center gap-1.5 shadow transition"
+                      disabled={isGeneratingVoice}
+                      className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black flex items-center gap-1.5 shadow transition disabled:opacity-60"
                     >
-                      {isPlayingPreview ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                      <span>{isPlayingPreview ? 'إيقاف مؤقت' : 'تشغيل الفيديو الآن'}</span>
+                      {isGeneratingVoice ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>جاري توليد الصوت اليمني...</span>
+                        </>
+                      ) : isPlayingPreview ? (
+                        <>
+                          <Pause className="w-3.5 h-3.5" />
+                          <span>إيقاف مؤقت</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-3.5 h-3.5" />
+                          <span>تشغيل الفيديو بالصوت اليمني</span>
+                        </>
+                      )}
                     </button>
 
                     <button
                       type="button"
                       onClick={handleRestartPreview}
-                      className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition"
+                      disabled={isGeneratingVoice}
+                      className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition disabled:opacity-60"
                       title="إعادة من البداية"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
@@ -1011,17 +1057,15 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                     })}
                   </div>
 
-                  {!voiceAudioUrl && (
-                    <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={enableInstantBrowserVoice}
-                        onChange={(e) => setEnableInstantBrowserVoice(e.target.checked)}
-                        className="rounded accent-blue-600"
-                      />
-                      <span>نطق الشرح تلقائياً أثناء المعاينة</span>
-                    </label>
-                  )}
+                  <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoGenerateYemeniVoice}
+                      onChange={(e) => setAutoGenerateYemeniVoice(e.target.checked)}
+                      className="rounded accent-blue-600"
+                    />
+                    <span>توليد الصوت اليمني الحماسي تلقائياً عند التشغيل والتصدير</span>
+                  </label>
                 </div>
               </div>
 
@@ -1146,7 +1190,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                 </div>
 
                 {/* Yemeni Persona Selection */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {YEMENI_VOICE_PERSONAS.map((persona) => (
                     <button
                       key={persona.id}
@@ -1766,10 +1810,8 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          setCustomServiceIdForVideo(service.id);
-                          setUseCustomServiceVideo(true);
                           setStudioSection('video_studio');
-                          setPendingAutoAction('play');
+                          selectCampaignAndAct({ type: 'service', serviceId: service.id }, 'play');
                         }}
                         className="w-full py-1.5 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 text-blue-700 dark:text-[#00d2ff] border border-blue-200 dark:border-blue-800/50 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition"
                       >
@@ -1965,10 +2007,11 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      setCustomServiceIdForVideo(selectedAdService.id);
-                      setUseCustomServiceVideo(true);
                       setStudioSection('video_studio');
-                      setPendingAutoAction('play');
+                      selectCampaignAndAct(
+                        { type: 'service', serviceId: selectedAdService.id },
+                        'play'
+                      );
                     }}
                     className="px-3 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold flex items-center gap-1"
                   >
