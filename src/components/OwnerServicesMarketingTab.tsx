@@ -28,6 +28,10 @@ import {
   Music,
   Video,
   PackageCheck,
+  Code2,
+  FileCode2,
+  Eye,
+  ExternalLink,
 } from 'lucide-react';
 import { PLATFORM_SERVICES, PlatformServiceItem, ServiceArtworkId } from '../data/platformServicesData';
 import {
@@ -43,6 +47,7 @@ import {
   YemeniVoicePersona,
   buildVideoCampaignFromService,
 } from '../data/promoCampaignsData';
+import { buildCompanyHtmlArticle } from '../data/companyHtmlArticleData';
 import {
   ExportVideoResult,
   VideoAspect,
@@ -54,7 +59,7 @@ import {
   resolveSceneAtTime,
 } from '../utils/promoVideoRenderer';
 
-type StudioSection = 'video_studio' | 'posters' | 'sponsored_ads';
+type StudioSection = 'video_studio' | 'posters' | 'sponsored_ads' | 'html_article';
 type VideoGalleryFilter =
   | 'all'
   | 'flagship'
@@ -199,6 +204,58 @@ export const OwnerServicesMarketingTab: React.FC = () => {
   // SECTION 3: SPONSORED ADS PLANNER STATE
   // =========================================================
   const [selectedAdServiceId, setSelectedAdServiceId] = useState<string>(PLATFORM_SERVICES[0].id);
+
+  // =========================================================
+  // SECTION 4: COMPANY HTML ARTICLE POST STATE (rqeebpro.online)
+  // =========================================================
+  const [htmlMode, setHtmlMode] = useState<'embed' | 'full_page'>('embed');
+  const [htmlIncludeStyles, setHtmlIncludeStyles] = useState<boolean>(true);
+  const [htmlIncludePricing, setHtmlIncludePricing] = useState<boolean>(true);
+  const [htmlIncludePortfolioCta, setHtmlIncludePortfolioCta] = useState<boolean>(true);
+  const [htmlViewTab, setHtmlViewTab] = useState<'preview' | 'code'>('preview');
+
+  const generatedHtmlArticle = useMemo(
+    () =>
+      buildCompanyHtmlArticle({
+        mode: htmlMode,
+        includeStyles: htmlIncludeStyles,
+        includePricing: htmlIncludePricing,
+        includePortfolioCta: htmlIncludePortfolioCta,
+      }),
+    [htmlMode, htmlIncludeStyles, htmlIncludePricing, htmlIncludePortfolioCta]
+  );
+
+  const previewHtmlIframeDoc = useMemo(() => {
+    if (htmlMode === 'full_page') {
+      if (htmlIncludeStyles) return generatedHtmlArticle;
+      return generatedHtmlArticle.replace(
+        '</head>',
+        `<style>body{font-family:'Cairo',sans-serif;direction:rtl;line-height:1.8;color:#0f172a;max-width:960px;margin:0 auto;padding:24px;}</style></head>`
+      );
+    }
+    return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8" /><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" /><style>body{margin:0;padding:20px;background:#ffffff;font-family:'Cairo',sans-serif;color:#0f172a;line-height:1.8;}</style></head><body>${generatedHtmlArticle}</body></html>`;
+  }, [generatedHtmlArticle, htmlMode, htmlIncludeStyles]);
+
+  const handleDownloadHtmlFile = () => {
+    const fullDoc =
+      htmlMode === 'full_page'
+        ? generatedHtmlArticle
+        : buildCompanyHtmlArticle({
+            mode: 'full_page',
+            includeStyles: htmlIncludeStyles,
+            includePricing: htmlIncludePricing,
+            includePortfolioCta: htmlIncludePortfolioCta,
+          });
+    const blob = new Blob([fullDoc], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'rqeebpro-engaseel-lab-article.html';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   // Load logo once
   useEffect(() => {
@@ -798,7 +855,7 @@ export const OwnerServicesMarketingTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setStudioSection('sponsored_ads')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-2 border transition whitespace-nowrap ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-2 border transition whitespace-nowrap shrink-0 ${
               studioSection === 'sponsored_ads'
                 ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-sm'
                 : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
@@ -806,6 +863,19 @@ export const OwnerServicesMarketingTab: React.FC = () => {
           >
             <Target className="w-4 h-4" />
             <span>حزم الإعلانات الممولة والاستهداف</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStudioSection('html_article')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-2 border transition whitespace-nowrap shrink-0 ${
+              studioSection === 'html_article'
+                ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <FileCode2 className="w-4 h-4" />
+            <span>منشور ومقال HTML (رقيب برو)</span>
           </button>
         </div>
       </div>
@@ -2054,6 +2124,182 @@ export const OwnerServicesMarketingTab: React.FC = () => {
                 </a>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================
+          SECTION 4: COMPANY HTML ARTICLE GENERATOR (rqeebpro.online)
+         ========================================================= */}
+      {studioSection === 'html_article' && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <h5 className="font-black text-sm sm:text-base text-slate-900 dark:text-white flex items-center gap-2">
+                  <FileCode2 className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+                  <span>منشور ومقال HTML متكامل لموقع شركة رقيب برو (rqeebpro.online)</span>
+                </h5>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  مقال تعريفي وتقني متكامل يستعرض منصة المختبرات والمعامل الذكيه في اليمن (جميع الخدمات الـ 14 والبنية التقنية والباقات) بصفتها أحد أعمال شركة رقيب برو للبرمجة والتسويق الرقمي — انسخ كود HTML مباشرة والصقه في موقع الشركة أو مدونة rqeebpro.online.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleCopyText('company_html_article', generatedHtmlArticle)}
+                  className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition whitespace-nowrap shrink-0 ${
+                    copiedKey === 'company_html_article'
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-violet-600 hover:bg-violet-500 text-white shadow-sm'
+                  }`}
+                >
+                  {copiedKey === 'company_html_article' ? (
+                    <Check className="w-4 h-4" />
+                  ) : (
+                    <Copy className="w-4 h-4" />
+                  )}
+                  <span>
+                    {copiedKey === 'company_html_article' ? 'تم نسخ كود HTML بالكامل!' : 'نسخ كود HTML'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadHtmlFile}
+                  className="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1.5 transition whitespace-nowrap shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5 text-amber-400" />
+                  <span>تحميل ملف .html</span>
+                </button>
+
+                <a
+                  href="https://rqeebpro.online"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition whitespace-nowrap shrink-0"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>فتح rqeebpro.online</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Configuration Toolbar */}
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setHtmlMode('embed')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition whitespace-nowrap shrink-0 ${
+                      htmlMode === 'embed'
+                        ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                    }`}
+                  >
+                    كود للصق داخل المقال / CMS
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHtmlMode('full_page')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition whitespace-nowrap shrink-0 ${
+                      htmlMode === 'full_page'
+                        ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                    }`}
+                  >
+                    صفحة HTML5 مستقلة + SEO
+                  </button>
+                </div>
+
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer px-2 py-1">
+                  <input
+                    type="checkbox"
+                    checked={htmlIncludeStyles}
+                    onChange={(e) => setHtmlIncludeStyles(e.target.checked)}
+                    className="rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+                  />
+                  <span>تضمين التنسيق الجمالي (CSS)</span>
+                </label>
+
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer px-2 py-1">
+                  <input
+                    type="checkbox"
+                    checked={htmlIncludePricing}
+                    onChange={(e) => setHtmlIncludePricing(e.target.checked)}
+                    className="rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+                  />
+                  <span>تضمين باقات الاشتراك</span>
+                </label>
+
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer px-2 py-1">
+                  <input
+                    type="checkbox"
+                    checked={htmlIncludePortfolioCta}
+                    onChange={(e) => setHtmlIncludePortfolioCta(e.target.checked)}
+                    className="rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+                  />
+                  <span>خاتمة أعمال رقيب برو</span>
+                </label>
+              </div>
+
+              <div className="flex items-center p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800 self-start xl:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setHtmlViewTab('preview')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition whitespace-nowrap shrink-0 ${
+                    htmlViewTab === 'preview'
+                      ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>معاينة المقال كما يظهر</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHtmlViewTab('code')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition whitespace-nowrap shrink-0 ${
+                    htmlViewTab === 'code'
+                      ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  <Code2 className="w-3.5 h-3.5" />
+                  <span>كود HTML الجاهز للصق</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Output Viewport: Visual Preview or Copyable HTML Code */}
+            {htmlViewTab === 'preview' ? (
+              <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white">
+                <iframe
+                  title="معاينة مقال شركة رقيب برو HTML"
+                  srcDoc={previewHtmlIframeDoc}
+                  className="w-full h-[640px] border-0 bg-white"
+                />
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <span>
+                    الصق الكود التالي داخل محرر HTML أو الووردبريس أو صفحة المقالات في موقع rqeebpro.online
+                  </span>
+                  <span className="font-mono tabular-nums">
+                    {generatedHtmlArticle.length.toLocaleString()} chars
+                  </span>
+                </div>
+                <pre
+                  dir="ltr"
+                  className="text-left font-mono text-[11px] leading-relaxed bg-[#060e22] text-sky-100 p-4 rounded-xl border border-slate-800 max-h-[600px] overflow-auto select-all"
+                >
+                  {generatedHtmlArticle}
+                </pre>
+              </div>
+            )}
           </div>
         </div>
       )}

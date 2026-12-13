@@ -141,18 +141,26 @@ export function renderPromoVideoFrame(
   }
   ctx.restore();
 
-  // Brand Title next to logo
+  // Brand Title & Company Portfolio Credit next to logo
   ctx.save();
   ctx.direction = 'rtl';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#ffffff';
   ctx.font = `900 ${aspect === '9:16' ? 24 : 23}px "Cairo", "Noto Sans Arabic", sans-serif`;
-  ctx.fillText('المختبرات والمعامل الذكيه في اليمن', W - pad - logoSize - 16, headerY + 6);
+  ctx.fillText('المختبرات والمعامل الذكيه في اليمن', W - pad - logoSize - 16, headerY + 2);
 
   ctx.fillStyle = '#38bdf8';
-  ctx.font = '700 15px "JetBrains Mono", "Cairo", sans-serif';
-  ctx.fillText('engaseel-lab.online  •  WA: 785500075', W - pad - logoSize - 16, headerY + 38);
+  ctx.font = '700 14px "JetBrains Mono", "Cairo", sans-serif';
+  ctx.fillText('engaseel-lab.online  •  WA: 785500075', W - pad - logoSize - 16, headerY + 34);
+
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = `800 ${aspect === '9:16' ? 13 : 13}px "Cairo", "Noto Sans Arabic", sans-serif`;
+  ctx.fillText(
+    'أحد أعمال شركة رقيب برو للبرمجة والتسويق الرقمي • rqeebpro.online',
+    W - pad - logoSize - 16,
+    headerY + 58
+  );
   ctx.restore();
 
   // Scene Step Indicator Pill (Top Left)
@@ -248,7 +256,7 @@ export function renderPromoVideoFrame(
   } else {
     // Vertical 9:16 (Reels/TikTok) or 1:1 (Square Feed) stacked layout
     const isTall = aspect === '9:16';
-    let cy = (isTall ? 158 : 118) + slideOffset;
+    let cy = (isTall ? 162 : 122) + slideOffset;
 
     ctx.save();
     ctx.globalAlpha = enterT;
@@ -376,9 +384,9 @@ export function renderPromoVideoFrame(
   ctx.fillStyle = progGrad;
   ctx.fill();
 
-  // Subtle scene counter indicator
+  // Subtle scene counter indicator + agency credit on right
   ctx.save();
-  ctx.fillStyle = 'rgba(203, 213, 225, 0.75)';
+  ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
   ctx.font = 'bold 12px "JetBrains Mono", monospace';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'bottom';
@@ -387,6 +395,11 @@ export function renderPromoVideoFrame(
     pad,
     barY - 6
   );
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(251, 191, 36, 0.9)';
+  ctx.font = '700 12px "Cairo", "Noto Sans Arabic", sans-serif';
+  ctx.fillText('تطوير: شركة رقيب برو للبرمجة والتسويق الرقمي — rqeebpro.online', W - pad, barY - 6);
   ctx.restore();
 }
 
